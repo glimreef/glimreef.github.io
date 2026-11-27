@@ -1,4 +1,4 @@
-// Glimreef's figures as drawings: the twelve reefkins, the carriers (with the centre of each) and the tender.
+// glimreef's figures as drawings: the twelve reefkins, the carriers (with the centre of each) and the tender.
 // This is the game's art: it belongs to this site, not to the theme, and is not under the theme's licence.
 window.GLIMREEF_ART = {
 "reefkin": {

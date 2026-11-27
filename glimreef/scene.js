@@ -1,4 +1,4 @@
-// Glimreef's drawing for the daylong theme: the shore through a day, the sea that is a field and not water, the
+// glimreef's drawing for the daylong theme: the shore through a day, the sea that is a field and not water, the
 // tender bringing carriers home by night, the far islands, and the contour lines at the foot of the page. The layout of
 // the shore follows the game's own (App/Game/GameScene.swift, buildCoast).
 (() => {

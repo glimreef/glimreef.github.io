@@ -1,4 +1,4 @@
-/* Glimreef's own touches over the daylong theme. */
+/* glimreef's own touches over the daylong theme. */
 .figure { filter: drop-shadow(0 0 18px #c9d6e233); }
 /* Moonlight under the surface: it stays with the screen, behind the words and the reefkins. */
 .moonlight { position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; overflow: hidden; pointer-events: none; }
