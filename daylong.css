@@ -1,0 +1,140 @@
+/* daylong: layout. A site changes the look by setting these properties in its own stylesheet; `html.dark`
+   holds while it is night on the page. */
+:root {
+  --ink: #14202c; --card: #f7f4eae6; --edge: #9a907899;
+  --page: #050c16; --words: #c9d6e2; --heading: #fff1c2; --quiet: #8fa3b8; --mark: #ffb35c; --panel: #10202fe0;
+  --after: linear-gradient(#14264a 0, #121a44 22%, #0b1a30 60%, #050c16 100%);
+  --font: ui-monospace, "SF Mono", Menlo, monospace;
+}
+html.dark { --ink: #fff1c2; --card: #10202fe0; --edge: #6b7f9499; }
+:root:lang(ja) { --font: ui-monospace, "SF Mono", Menlo, "Hiragino Kaku Gothic ProN", sans-serif; }
+:root:lang(ko) { --font: ui-monospace, "SF Mono", Menlo, "Apple SD Gothic Neo", sans-serif; }
+:root:lang(zh-Hans) { --font: ui-monospace, "SF Mono", Menlo, "PingFang SC", sans-serif; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--page); }
+body { font: 16px/1.6 var(--font); overflow-x: hidden; color: var(--words); }
+body:lang(ja) { word-break: auto-phrase; }
+body:lang(ko) { word-break: keep-all; }
+a { color: inherit; text-decoration: none; }
+h1, h2 { font-weight: 400; }
+h2, p { text-wrap: balance; }
+
+/* The bar */
+.bar { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 12px clamp(16px, 4vw, 48px); color: var(--ink); }
+.bar.solid, .plain .bar { background: var(--card); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 19px; letter-spacing: .08em; }
+.brand img { width: 28px; height: 28px; border-radius: 7px; }
+.langs { margin-left: auto; display: flex; gap: 14px; font-size: 13px; }
+.langs a { opacity: .65; padding: 6px 0; }
+.langs a[aria-current] { opacity: 1; border-bottom: 2px solid; }
+.pick { margin-left: auto; display: none; position: relative; font-size: 13px; }
+.pick summary { list-style: none; cursor: pointer; padding: 8px 6px; }
+.pick summary::-webkit-details-marker { display: none; }
+.pick div { position: absolute; right: 0; top: 110%; background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 6px 0; min-width: 130px; }
+.pick div a { display: block; padding: 8px 16px; }
+.pick div a[aria-current] { font-weight: 700; }
+
+/* The store's badge: shown as supplied, never altered or animated, with a quarter of its height kept clear. */
+.badge { display: block; line-height: 0; }
+.badge img { height: 40px; width: auto; }
+.bar .badge { visibility: hidden; }
+.bar.solid .badge, .plain .bar .badge { visibility: visible; }
+
+/* The drawing that stays, and the cards that pass over it */
+.stage { position: relative; }
+.scene { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.scene svg { display: block; width: 100%; height: 100%; }
+.steps { margin-top: -100vh; margin-top: -100svh; position: relative; }
+.step { min-height: 110vh; padding: calc(64px + 5vh) clamp(16px, 5vw, 72px) 0; pointer-events: none; }
+.step:first-child { min-height: 100vh; }
+.card { pointer-events: auto; max-width: 30em; background: var(--card); border: 1.5px solid var(--edge); border-radius: 20px; padding: 22px 24px; color: var(--ink); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.card h2 { font-size: clamp(21px, 2.6vw, 30px); line-height: 1.3; margin-bottom: 8px; }
+.hero h1 { color: var(--ink); letter-spacing: .07em; line-height: 1.05; font-size: clamp(52px, 9.4vw, 120px); }
+.hero .line { color: var(--ink); font-size: clamp(17px, 2vw, 26px); line-height: 1.45; margin: 8px 0 6px; max-width: min(34em, 64vw); }
+.hero .badge { pointer-events: auto; width: max-content; margin: 14px 0; }
+.hero .badge img { height: 52px; }
+.soon, .more { width: max-content; font-size: 13px; color: var(--ink); opacity: .75; }
+.more { margin-top: 16px; }
+
+/* The clock and its marks, always in view */
+.rail { position: fixed; z-index: 15; right: clamp(12px, 2vw, 28px); top: 50%; translate: 0 -50%; width: 168px; padding: 14px; background: var(--panel); border: 1px solid #6b7f9488; border-radius: 18px; font-size: 12px; }
+.rail strong { display: block; font-weight: 400; font-size: 22px; color: var(--heading); text-align: center; }
+.rail small { display: block; text-align: center; color: var(--quiet); margin-bottom: 8px; }
+.rail ol { list-style: none; }
+.rail li { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--quiet); }
+.rail li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--quiet); flex: none; }
+.rail li time { margin-left: auto; opacity: .7; }
+.rail li.done::before { background: var(--quiet); }
+.rail li.now { color: var(--heading); }
+.rail li.now::before { background: var(--mark); border-color: var(--mark); box-shadow: 0 0 0 4px #ffb35c44; }
+.rail em { display: block; font-style: normal; border-top: 1px solid #6b7f9455; margin-top: 8px; padding-top: 8px; color: var(--quiet); font-size: 11px; line-height: 1.45; }
+
+/* The compass, in a corner all the way down the page */
+.compass { position: fixed; z-index: 15; right: clamp(12px, 2vw, 28px); bottom: 20px; width: 84px; height: 84px; pointer-events: none; }
+.compass .face { fill: var(--panel); stroke: #6b7f9488; stroke-width: 1.2; }
+.compass .north { fill: var(--mark); }
+.compass .south { fill: var(--words); opacity: .75; }
+.compass .cross { stroke: var(--quiet); stroke-width: 1; }
+.compass .pin { fill: var(--heading); }
+.compass text { fill: var(--quiet); font: 11px var(--font); text-anchor: middle; dominant-baseline: central; }
+.compass text.ahead { fill: var(--heading); font-weight: 700; font-size: 13px; }
+
+/* Below the drawing */
+.after { position: relative; background: var(--after); }
+.surface svg { display: block; width: 100%; height: 90px; margin-top: -1px; }
+.depth { position: relative; min-height: 82vh; display: flex; align-items: center; padding: 60px clamp(16px, 7vw, 110px); overflow: hidden; }
+.depth.right { justify-content: flex-end; padding-right: clamp(16px, 16vw, 250px); }
+.depth .card { position: relative; z-index: 2; background: var(--panel); border-color: #6b7f9499; color: var(--words); }
+.depth h2 { color: var(--heading); }
+.figure { position: absolute; width: clamp(64px, 11vw, 150px); aspect-ratio: 1; translate: -50% -50%; animation: drift 9s ease-in-out infinite alternate; }
+.figure svg { width: 100%; height: 100%; overflow: visible; }
+@keyframes drift { from { transform: translate(-8px, 10px); } to { transform: translate(10px, -14px); } }
+.veil { position: absolute; left: 12%; top: 22%; width: 60%; height: 56%; border-radius: 50%; background: radial-gradient(closest-side, #c3d3de55, #c3d3de00); animation: drift 14s ease-in-out infinite alternate; }
+.floor { position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 96px 20px 28px; overflow: hidden; text-align: center; }
+.ground { position: absolute; inset: auto 0 0 0; height: 62%; }
+.ground svg { display: block; width: 100%; height: 100%; }
+.floor > :not(.ground, .figure) { position: relative; z-index: 2; }
+.floor h2 { color: var(--heading); font-size: clamp(22px, 2.7vw, 36px); line-height: 1.55; margin-bottom: 14px; max-width: 100%; }
+.floor h2 span { display: block; }
+.floor .sub { max-width: 34em; }
+.links { display: flex; gap: 10px 30px; flex-wrap: wrap; justify-content: center; margin-top: 40px; font-size: 14px; }
+.legal { font-size: 11px; opacity: .6; margin: 16px auto 0; max-width: 60em; line-height: 1.6; }
+
+/* A page of words, such as the privacy policy */
+.plain { background: var(--page); }
+.prose { max-width: 40em; margin: 0 auto; padding: 120px 20px 24px; }
+.prose h1 { color: var(--heading); font-size: clamp(26px, 4vw, 38px); line-height: 1.3; margin-bottom: 24px; }
+.prose p, .prose ul, .prose ol { margin-bottom: 16px; text-wrap: pretty; }
+.prose li { margin-left: 20px; }
+.prose a { color: var(--heading); text-decoration: underline; text-underline-offset: 3px; }
+.foot { text-align: center; padding: 0 20px 40px; }
+
+@media (min-width: 1001px) { .floor { padding-left: 210px; padding-right: 210px; } }
+@media (max-width: 1000px) {
+  /* The clock moves to the foot of the screen: six equal places for the marks, and the name of the present
+     one under its mark, where it moves nothing. */
+  .rail { top: auto; bottom: 10px; right: 10px; left: 10px; width: auto; translate: none; display: grid; grid-template-columns: 92px 1fr; gap: 0 10px; align-items: center; padding: 8px 12px; }
+  .rail em, .rail li time { display: none; }
+  .rail strong { font-size: 18px; line-height: 1.2; }
+  .rail small { margin: 0; font-size: 10px; }
+  .rail ol { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .rail li { position: relative; justify-content: center; align-items: flex-start; height: 44px; padding-top: 5px; }
+  .rail li span { position: absolute; top: 27px; left: 50%; translate: -50% 0; white-space: nowrap; visibility: hidden; font-size: 11px; line-height: 1.3; }
+  .rail li.now span { visibility: visible; }
+  .rail li:first-child span { left: calc(50% - 5px); translate: none; }
+  .rail li:last-child span { left: auto; right: calc(50% - 5px); translate: none; }
+  .compass { right: 12px; bottom: 90px; width: 62px; height: 62px; }
+  .floor { padding-bottom: 164px; }
+}
+@media (max-width: 760px) {
+  .langs, .brand span { display: none; }
+  .pick { display: block; }
+  .card { padding: 16px 18px; font-size: 14px; }
+  .depth.right { padding-right: 16px; }
+  .hero .line { max-width: 100%; }
+  .floor h2 { font-size: 21px; }
+  .more { margin-top: 2px; }
+  .step:first-child { padding-top: calc(64px + 2vh); }
+}
+@media (prefers-reduced-motion: reduce) { .figure, .veil { animation: none; } }
