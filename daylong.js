@@ -68,7 +68,7 @@
       const box = part.getBoundingClientRect(), rail = $(".rail");
       const veil = part.querySelector(".veil");
       if (veil) { veil.style.left = `${random() * 40}%`; veil.style.top = `${random() * 44}%`; }
-      const words = [...part.querySelectorAll(".card, h2, .sub, .links, .legal")].map(e => e.getBoundingClientRect())
+      const words = [...part.querySelectorAll(".card, .closing")].map(e => e.getBoundingClientRect())
         .map(r => ({ left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top }));
       // The page comes to rest on its last part, where whatever is fixed to the screen's foot would hide a figure.
       if (part.classList.contains("floor")) for (const fixed of [rail, $(".compass")]) {
