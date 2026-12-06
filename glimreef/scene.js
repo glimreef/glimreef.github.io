@@ -14,12 +14,13 @@ let surfaceLip;
 // Day and night colours: the game's chart colours, with the sea pushed toward violet, as no water is.
 const PAIRS = {
   skyTop: ["#bfe0ea", "#050a14"], skyLow: ["#e9efec", "#1d3a58"], seaFar: ["#bdc4ea", "#1d2a66"], seaMid: ["#d6d2ee", "#1c1c4c"], sea: ["#c6e6e2", "#0c1c30"],
-  fluxA: ["#4f9ea6", "#5fe6d4"], fluxB: ["#7d6fc4", "#a48cff"], shallow: ["#c3d6e4", "#1a2a50"], depthLine: ["#8f9fd0", "#4a58a0"],
+  fluxA: ["#4f9ea6", "#5fe6d4"], fluxB: ["#7d6fc4", "#a48cff"], shallow: ["#cdcde8", "#151f4a"], depthLine: ["#8f9fd0", "#4a58a0"],
   land: ["#9bb87a", "#1e3a34"], grass0: ["#5e7e42", "#2f5a48"], grass1: ["#4f6f38", "#2a5042"], grass2: ["#7a9a52", "#39644e"], grass3: ["#9aa25e", "#465e48"],
   leaf0: ["#5f8a45", "#29513f"], leaf1: ["#75a052", "#316048"], leaf2: ["#4c7238", "#214236"], leaf3: ["#8baf5e", "#3a6a4e"], vein: ["#4a6634", "#1c3830"],
   leafShade: ["#587a3e", "#14292a"], bushShade: ["#4e6a38", "#0e2124"], bush0: ["#45672f", "#183029"], bush1: ["#5d8340", "#224037"], bush2: ["#7da253", "#2f5547"],
   fallen0: ["#b9964e", "#45493c"], fallen1: ["#9aa256", "#3a5242"], fallen2: ["#a87b48", "#41423c"], pebble: ["#9c968a", "#363d46"], pebbleTop: ["#bab2a2", "#474f5a"], stalk: ["#5e7e42", "#2a4c40"],
-  foam: ["#e4f1f1", "#2e5878"], surf: ["#f1f6f4", "#3a6483"], sand: ["#cfc4a6", "#3b404d"], bed: ["#8a857a", "#353a47"],
+  haze0: ["#7864cd", "#6a58d8"], haze1: ["#5096be", "#3a78c4"], haze2: ["#8c6ed2", "#7860d0"], mote0: ["#4650aa", "#a9d8ea"], mote1: ["#6450aa", "#968ceb"], mote2: ["#327aaa", "#78aae6"],
+  foam: ["#dcd8f2", "#5560b8"], surf: ["#e6e2f6", "#6a74c8"], sand: ["#cfc4a6", "#3b404d"], bed: ["#8a857a", "#353a47"],
   shingle0: ["#a69e90", "#4e5360"], shingle1: ["#8d8577", "#343946"], shingle2: ["#e3dbc4", "#575d6a"],
   body0: ["#8d8577", "#3a3e4a"], body1: ["#a09888", "#454a57"], body2: ["#827c72", "#343946"], body3: ["#ada392", "#4e535f"],
   face0: ["#a8a092", "#4a505d"], face1: ["#bab2a2", "#565c6a"], face2: ["#9c968a", "#434957"], face3: ["#c6bcaa", "#5f6572"],
@@ -379,6 +380,25 @@ function islands() {
   }).join("");
 }
 
+// What the sea is made of, a cold plasma (docs/storyline.md, section 1): a faint veil drifting over it, motes of light
+// carried in it, and a haze that gathers toward the horizon. It is seen only by its colour, and drifts by CSS, so it costs
+// the page nothing. As in the game (App/Game/PlasmaNode.swift).
+function plasma(top, bottom) {
+  let r = 31; const next = (a, b) => { r = (r * 16807) % 2147483647; return a + (b - a) * r / 2147483647; };
+  const deep = bottom - top;
+  let o = `<defs>${[0, 1, 2].map(k => `<radialGradient id="haze${k}"><stop offset="0" style="stop-color:var(--haze${k})" stop-opacity=".5"/><stop offset="1" style="stop-color:var(--haze${k})" stop-opacity="0"/></radialGradient>`).join("")}<linearGradient id="horizonHaze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--haze1)" stop-opacity=".5"/><stop offset="1" style="stop-color:var(--haze1)" stop-opacity="0"/></linearGradient></defs><g id="plasma" clip-path="url(#offing)">`;
+  for (let i = 0; i < 11; i++) {
+    const x = next(-.1, 1.1) * W, y = top + next(.05, 1) * deep, rad = next(120, 230) * S * (.55 + .45 * (y - top) / deep);
+    o += `<ellipse class="haze" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${rad.toFixed(0)}" ry="${(rad * .42).toFixed(0)}" fill="url(#haze${i % 3})" opacity=".34" style="animation-delay:${(-next(0, 60)).toFixed(1)}s;animation-duration:${next(50, 90).toFixed(0)}s"/>`;
+  }
+  o += `<rect y="${top}" width="${W}" height="${90 * S}" fill="url(#horizonHaze)" opacity=".28"/>`;
+  for (let i = 0, n = Math.min(170, Math.round(W * deep / 3200)); i < n; i++) {
+    const down = next(0, 1), x = next(0, W), y = top + 4 + down * (deep - 4);
+    o += `<circle class="mote" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${((.9 + next(0, .9)) * S * (.5 + .5 * down) * .8).toFixed(2)}" style="fill:var(--mote${i % 3});animation-delay:${(-next(0, 8)).toFixed(1)}s;animation-duration:${next(4, 9).toFixed(1)}s;--peak:${(.25 + .45 * down).toFixed(2)}"/>`;
+  }
+  return o + "</g>";
+}
+
 function draw(width, height) {
   if (drawn && width !== W) moor(); // a new width lays the shore out afresh, so the tender starts again from home
   W = width; H = height;
@@ -410,7 +430,7 @@ function draw(width, height) {
   <g id="sun"><circle r="${70 * S}" fill="url(#glow)"/><circle r="${22 * S}" fill="#ffe29a"/></g>
   <g id="moon"><mask id="bite"><circle r="${17 * S}" fill="#fff"/><circle cx="${-8 * S}" cy="${-5 * S}" r="${15 * S}" fill="#000"/></mask><circle r="${16 * S}" style="fill:var(--moonlight)" mask="url(#bite)"/></g>`;
   o += islands();
-  o += `<rect y="${horizon}" width="${W}" height="${H - horizon}" fill="url(#field)"/><g id="field-lines" clip-path="url(#offing)"></g>`;
+  o += `<rect y="${horizon}" width="${W}" height="${H - horizon}" fill="url(#field)"/>${plasma(horizon, base)}<g id="field-lines" clip-path="url(#offing)"></g>`;
   // The shore, the game's own: the turf, the rolls of the ground, the beach, and all that lies and grows on the land,
   // clear of the buildings.
   const flat = (x, y) => [(x - W / 2) / S, 100 + (base - y) / S];

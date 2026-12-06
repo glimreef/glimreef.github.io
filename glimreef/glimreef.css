@@ -24,3 +24,10 @@
 .flux path { fill: none; stroke-width: 1.3; stroke-dasharray: 3 11; animation: flow 7s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -140; } }
 @media (prefers-reduced-motion: reduce) { .flux path { animation: none; } }
+
+/* The plasma the sea is made of: a veil drifting slowly, and motes that brighten and dim. */
+.haze { animation: haze-drift 70s ease-in-out infinite alternate; }
+.mote { opacity: .15; animation: mote-pulse 6s ease-in-out infinite; }
+@keyframes haze-drift { from { transform: translate(-34px, -12px); } to { transform: translate(34px, 14px); } }
+@keyframes mote-pulse { 0%, 100% { opacity: .12; } 50% { opacity: var(--peak, .5); } }
+@media (prefers-reduced-motion: reduce) { .haze { animation: none; } .mote { animation: none; opacity: .4; } }
