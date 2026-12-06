@@ -100,8 +100,11 @@ function shoreArt() {
     });
   };
 
-  // The shallows: their seaward edge and the foam on them, each rough in its own way.
-  let o = filled(ribbon(edge(34, 7, 46, 3), edge(0, 0, 10, 1)), "shallow", ` opacity=".85"`);
+  // The shallows fade into the plasma: many thin layers, each reaching a little less far than the one before (their edges
+  // spaced as a cosine), pile up to a colour full at the shore and nothing at the seaward edge, with no line between.
+  // The foam on them is rough in its own way.
+  let o = filled(ribbon(edge(5, 2, 46, 3), edge(0, 0, 10, 1)), "shallow", ` opacity=".85"`);
+  for (let k = 1; k <= 24; k++) o += filled(ribbon(edge(6 + 40 * Math.acos(2 * (k - .5) / 24 - 1) / Math.PI, 7, 46, 3), edge(0, 0, 10, 1)), "shallow", ` opacity=".08"`);
   o += stroked(broken(edge(17, 5, 31, 5), [9, 46], [7, 38]), "depthLine", .8, .8);
   o += stroked(broken(edge(31, 7, 46, 3), [3, 19], [4, 30]), "depthLine", .7, .75);
   o += stroked(broken(edge(8, 4, 17, 9), [3, 13], [14, 60]), "foam", .9, .8);
