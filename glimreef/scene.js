@@ -20,6 +20,7 @@ const PAIRS = {
   rimEdge: ["#8a9a9a", "#8fa3b8"], panel: ["#2f6f86", "#1b2a38"], panelLine: ["#bfe3ee", "#34546a"], roofLit: ["#dc8a66", "#5a4450"],
   roofShade: ["#b9573b", "#3f303a"], wall: ["#e8dfcb", "#4a4652"], window: ["#8a9a9a", "#ffd98a"], tower: ["#f4efe6", "#9aaab8"],
   towerShade: ["#cfc6b4", "#66788a"], band: ["#b9573b", "#7a4438"], lampGlass: ["#3d4a52", "#fff1c2"], isle: ["#8fb0bb", "#0d1c33"], isleFar: ["#aecad0", "#152844"], moonlight: ["#ffffff", "#fff1c2"],
+  footing: ["#ddd6c8", "#303c4c"], shade: ["#6f969c", "#03080f"],
 };
 
 let W = 0, H = 0, S = 1, lamp, mouth, horizon, base, charges = [], night = 0, drawn = false;
@@ -72,7 +73,7 @@ function draw(width, height) {
     <radialGradient id="glow"><stop offset="0" stop-color="#ffd98a" stop-opacity=".8"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".22"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
     <linearGradient id="ray" gradientUnits="userSpaceOnUse" x1="${top.x}" y1="0" x2="${top.x + W * 1.1}" y2="0"><stop offset="0" stop-color="#fff1c2" stop-opacity=".75"/><stop offset=".35" stop-color="#ffd98a" stop-opacity=".32"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></linearGradient>
     <clipPath id="offing"><rect y="${horizon}" width="${W}" height="${H}"/></clipPath>
-    <clipPath id="inlet"><rect width="${W}" height="${mouth.y + 24 * S}"/></clipPath>
+    <clipPath id="inlet"><rect width="${W}" height="${mouth.y + 26 * S}"/></clipPath>
   </defs>
   <rect width="${W}" height="${horizon + 2}" fill="url(#sky)"/><g id="stars"></g>
   <g id="sun"><circle r="${70 * S}" fill="url(#glow)"/><circle r="${22 * S}" fill="#ffe29a"/></g>
@@ -87,8 +88,11 @@ function draw(width, height) {
   o += `<path d="${ribbon(line(-3, 3, .25, 0), line(4, 0, 0, 0))}" ${fill("wet")}/><path d="${ribbon(line(0, 3.5, .45, 1), line(14, 3, .4, 0))}" ${fill("rock")}/><path d="${ribbon(line(4, 2.5, .31, 2), line(11, 2, .27, 0))}" ${fill("boulder")}/>`;
   for (let x = 6 * S; x < W; x += 13 * S) { const r = rnd(2.2, 4.2) * S; o += `<ellipse cx="${x}" cy="${shoreY(x) + 3 * S}" rx="${r * 1.2}" ry="${r}" ${fill("boulder")}/>`; }
   for (let n = 0; n < 130; n++) { const x = rnd(6, W - 6), y = rnd(shoreY(x) + 32 * S, H - 4); if (x < 150 * S && y < shoreY(x) + 130 * S) continue; o += `<path d="M${x},${y} l${-2 * S},${-5 * S} M${x},${y} v${-6 * S} M${x},${y} l${2 * S},${-5 * S}" style="stroke:var(--tuft);stroke-width:${S * .8};stroke-linecap:round"/>`; }
-  // The harbour mouth: a channel through the shore, a quay arm on either side and a lamp on each tip.
-  o += `<rect x="${mouth.x - mouth.half}" y="${mouth.y - 8 * S}" width="${mouth.half * 2}" height="${34 * S}" ${fill("sea")}/>`;
+  // The harbour mouth: a stone footing round three sides of its water, which is shaded under the back wall where there
+  // is a way on, a quay arm on either side and a lamp on each tip.
+  o += `<rect x="${mouth.x - mouth.half - 17 * S}" y="${mouth.y - 19 * S}" width="${(mouth.half + 17 * S) * 2}" height="${54 * S}" rx="${11 * S}" style="fill:var(--footing);stroke:var(--rimEdge);stroke-width:${S * .8}"/>`;
+  o += `<rect x="${mouth.x - mouth.half}" y="${mouth.y - 19.4 * S}" width="${mouth.half * 2}" height="${45.4 * S}" ${fill("sea")}/>`;
+  for (const deep of [7, 5.5, 4, 2.8, 1.6]) o += `<rect x="${mouth.x - mouth.half}" y="${mouth.y + (26 - deep) * S}" width="${mouth.half * 2}" height="${deep * S}" ${fill("shade")} opacity=".13"/>`;
   o += `<ellipse class="night" cx="${mouth.x}" cy="${mouth.y - 4 * S}" rx="${mouth.half * 2.4}" ry="${mouth.half * 1.3}" fill="url(#glow)" opacity=".7"/>`;
   for (const side of [-1, 1]) { const x = mouth.x + side * (mouth.half + 3 * S); o += `<rect x="${x - 4 * S}" y="${mouth.y - 18 * S}" width="${8 * S}" height="${42 * S}" rx="${4 * S}" style="fill:var(--rim);stroke:var(--rimEdge);stroke-width:${S * .8}"/><circle class="night" cx="${x}" cy="${mouth.y - 15 * S}" r="${15 * S}" fill="url(#glow)"/><circle cx="${x}" cy="${mouth.y - 15 * S}" r="${3 * S}" style="fill:var(--lampGlass)"/>`; }
   // The tender and the carriers, over the shore so that they can come into the harbour.
