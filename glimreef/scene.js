@@ -1,6 +1,6 @@
 // glimreef's drawing for the daylong theme: the shore through a day, the sea that is a field and not water, the
 // tender bringing carriers home by night, the far islands, and the contour lines at the foot of the page. The layout of
-// the shore follows the game's own (App/Game/GameScene.swift, buildCoast).
+// the shore follows the game's own (App/Game/GameScene.swift, buildCoast, App/Game/ShoreArt.swift and LandArt.swift).
 (() => {
 const ART = window.GLIMREEF_ART;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -15,8 +15,15 @@ let surfaceLip;
 const PAIRS = {
   skyTop: ["#bfe0ea", "#050a14"], skyLow: ["#e9efec", "#1d3a58"], seaFar: ["#bdc4ea", "#1d2a66"], seaMid: ["#d6d2ee", "#1c1c4c"], sea: ["#c6e6e2", "#0c1c30"],
   fluxA: ["#4f9ea6", "#5fe6d4"], fluxB: ["#7d6fc4", "#a48cff"], shallow: ["#c3d6e4", "#1a2a50"], depthLine: ["#8f9fd0", "#4a58a0"],
-  land: ["#9bb87a", "#1e3a34"], inland: ["#8aa86a", "#244640"], contour: ["#6f8f55", "#3c5e54"], wet: ["#7c8a82", "#2a3a4c"],
-  rock: ["#8d8577", "#3a3e4a"], boulder: ["#a69e90", "#4a4f5c"], tuft: ["#5e7e42", "#2f5a48"], rim: ["#f4efe6", "#3b4a5c"],
+  land: ["#9bb87a", "#1e3a34"], grass0: ["#5e7e42", "#2f5a48"], grass1: ["#4f6f38", "#2a5042"], grass2: ["#7a9a52", "#39644e"], grass3: ["#9aa25e", "#465e48"],
+  leaf0: ["#5f8a45", "#29513f"], leaf1: ["#75a052", "#316048"], leaf2: ["#4c7238", "#214236"], leaf3: ["#8baf5e", "#3a6a4e"], vein: ["#4a6634", "#1c3830"],
+  leafShade: ["#587a3e", "#14292a"], bushShade: ["#4e6a38", "#0e2124"], bush0: ["#45672f", "#183029"], bush1: ["#5d8340", "#224037"], bush2: ["#7da253", "#2f5547"],
+  fallen0: ["#b9964e", "#45493c"], fallen1: ["#9aa256", "#3a5242"], fallen2: ["#a87b48", "#41423c"], pebble: ["#9c968a", "#363d46"], pebbleTop: ["#bab2a2", "#474f5a"], stalk: ["#5e7e42", "#2a4c40"],
+  foam: ["#e4f1f1", "#2e5878"], surf: ["#f1f6f4", "#3a6483"], sand: ["#cfc4a6", "#3b404d"], bed: ["#8a857a", "#353a47"],
+  shingle0: ["#a69e90", "#4e5360"], shingle1: ["#8d8577", "#343946"], shingle2: ["#e3dbc4", "#575d6a"],
+  body0: ["#8d8577", "#3a3e4a"], body1: ["#a09888", "#454a57"], body2: ["#827c72", "#343946"], body3: ["#ada392", "#4e535f"],
+  face0: ["#a8a092", "#4a505d"], face1: ["#bab2a2", "#565c6a"], face2: ["#9c968a", "#434957"], face3: ["#c6bcaa", "#5f6572"],
+  stoneEdge: ["#6e675b", "#1b1e26"], rock: ["#8d8577", "#3a3e4a"], rim: ["#f4efe6", "#3b4a5c"],
   rimEdge: ["#8a9a9a", "#8fa3b8"], panel: ["#2f6f86", "#1b2a38"], panelLine: ["#bfe3ee", "#34546a"], roofLit: ["#dc8a66", "#5a4450"],
   roofShade: ["#b9573b", "#3f303a"], wall: ["#e8dfcb", "#4a4652"], window: ["#8a9a9a", "#ffd98a"], tower: ["#f4efe6", "#9aaab8"],
   towerShade: ["#cfc6b4", "#66788a"], band: ["#b9573b", "#7a4438"], lampGlass: ["#3d4a52", "#fff1c2"], isle: ["#8fb0bb", "#0d1c33"], isleFar: ["#aecad0", "#152844"], moonlight: ["#ffffff", "#fff1c2"],
@@ -28,9 +35,329 @@ const rise = x => 0.30 * smooth(0, 1, (-0.15 - x) / 0.75) + 0.05 * smooth(0, 1, 
 const shoreY = px => base - rise(px / W * 2 - 1) * Math.min(W / 2, H * 0.34);
 const at = (x, y, s, body, rot = 0, c = [0, 0]) => `<g transform="translate(${x},${y}) rotate(${rot}) scale(${s}) translate(${-c[0]},${-c[1]})">${body}</g>`;
 const fill = n => `style="fill:var(--${n})"`;
-const line = (off, amp, freq, phase) => { let p = []; for (let i = 0; i <= 90; i++) { const x = W * i / 90; p.push(`${x.toFixed(1)},${(shoreY(x) + off * S + amp * S * Math.sin(x / S * freq + phase)).toFixed(1)}`); } return p; };
-const ribbon = (a, b) => `M${a.join(" L")} L${[...b].reverse().join(" L")} Z`;
 let seed = 7; const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
+
+// The shape of the shore, as the game's (Sources/GlimreefCore/ShoreShape.swift): the same noise, so that the water's
+// edge has the same points and coves. Its lengths are in the game's points, `x` counted from the middle of the sea.
+const splitMix = seed => { // the game's repeatable random numbers, in 64 bits
+  let s = BigInt.asUintN(64, seed);
+  return () => {
+    s = BigInt.asUintN(64, s + 0x9E3779B97F4A7C15n);
+    let z = BigInt.asUintN(64, (s ^ (s >> 30n)) * 0xBF58476D1CE4E5B9n);
+    z = BigInt.asUintN(64, (z ^ (z >> 27n)) * 0x94D049BB133111EBn);
+    return z ^ (z >> 31n);
+  };
+};
+const knots = new Map();
+const knot = (i, seed) => {
+  const key = `${seed}:${i}`;
+  if (!knots.has(key)) knots.set(key, Number(splitMix(BigInt(seed) * 1000003n + BigInt(i))() % 10000n) / 5000 - 1);
+  return knots.get(key);
+};
+const noise = (t, seed) => {
+  const one = (t, seed) => { const i = Math.floor(t), p = t - i, from = knot(i, seed); return from + (knot(i + 1, seed) - from) * p * p * (3 - 2 * p); };
+  return .62 * one(t, seed) + .27 * one(t * 2.3 + 5.1, seed + 7) + .11 * one(t * 5.7 + 1.9, seed + 13);
+};
+const head = x => clamp(1.35 * noise(x / 49, 83), -1, 1); // a point of the land above 0, a cove below
+const water = x => 5.5 + 12.5 * Math.max(-.34, head(x)) + 1.6 * noise(x / 11, 85); // where the sea ends, seaward of the shore line
+const beachWidth = x => Math.max(7, 13.5 - 4 * head(x) + 4.5 * noise(x / 23, 87));
+const rockiness = x => clamp((head(x) + .2) * 3.2);
+
+// The shore itself, as the game draws it (App/Game/ShoreArt.swift): the shallows, the turf, and between them a shingle
+// beach with boulders tumbled together on its points, a few of them jagged. Nothing of the beach or its rocks reaches
+// past the water's edge. Heights are the game's points above the shore line; S screen points make one of them.
+function shoreArt() {
+  let state = 104729;
+  const random = (a = 0, b = 1) => { state = (state * 16807) % 2147483647; return a + (b - a) * state / 2147483647; };
+  const half = W / 2 / S + 3, count = Math.ceil(2 * half / 1.5);
+  const px = x => W / 2 + x * S, py = (x, up) => shoreY(px(x)) - up * S;
+  const along = up => Array.from({ length: count + 1 }, (_, i) => { const x = -half + 2 * half * i / count; return [px(x), py(x, up(x)), x]; });
+  const edge = (offset, size, length, seed) => along(x => offset + size * noise(x / length, seed));
+  const joined = p => p.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(" L");
+  const open = p => `M${joined(p)}`, closed = p => `M${joined(p)} Z`;
+  const ribbon = (upper, lower) => closed([...upper, ...[...lower].reverse()]);
+  const under = upper => closed([...upper, [px(half), H + 4], [px(-half), H + 4]]); // everything below a line
+  const broken = (p, piece, gap) => { // a line in pieces of uneven length, as foam lies
+    let d = "";
+    for (let i = 0; i < p.length - 2;) { const n = Math.max(2, Math.floor(random(...piece) / 1.5)); d += open(p.slice(i, i + n)); i += n + Math.max(2, Math.floor(random(...gap) / 1.5)); }
+    return d;
+  };
+  const filled = (d, name, more = "") => `<path d="${d}" style="fill:var(--${name})"${more}/>`;
+  const stroked = (d, name, width, opacity) => `<path d="${d}" style="fill:none;stroke:var(--${name});stroke-width:${(width * S).toFixed(2)};stroke-linejoin:round" opacity="${opacity}"/>`;
+  // One stone, no two the same: corners pushed in and out about a middle on the screen, rounded off or left jagged.
+  const stone = ([cx, cy], rx, ry, sides, rough, round) => {
+    const turn = random(0, 6.28), tilt = random(-.35, .35);
+    const corners = Array.from({ length: sides }, (_, k) => {
+      const a = turn + 2 * Math.PI * (k + random(-.3, .3)) / sides, f = 1 + random(-rough, rough), u = Math.cos(a) * rx * f, v = Math.sin(a) * ry * f;
+      return [cx + (u * Math.cos(tilt) - v * Math.sin(tilt)) * S, cy - (u * Math.sin(tilt) + v * Math.cos(tilt)) * S];
+    });
+    if (!round) return corners;
+    const between = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return corners.flatMap((c, k) => {
+      const a = between(corners[(k + sides - 1) % sides], c), b = between(c, corners[(k + 1) % sides]);
+      return [.25, .5, .75, 1].map(t => [0, 1].map(i => (1 - t) ** 2 * a[i] + 2 * (1 - t) * t * c[i] + t * t * b[i]));
+    });
+  };
+
+  // The shallows: their seaward edge and the foam on them, each rough in its own way.
+  let o = filled(ribbon(edge(34, 7, 46, 3), edge(0, 0, 10, 1)), "shallow", ` opacity=".85"`);
+  o += stroked(broken(edge(17, 5, 31, 5), [9, 46], [7, 38]), "depthLine", .8, .8);
+  o += stroked(broken(edge(31, 7, 46, 3), [3, 19], [4, 30]), "depthLine", .7, .75);
+  o += stroked(broken(edge(8, 4, 17, 9), [3, 13], [14, 60]), "foam", .9, .8);
+  // The turf, even here: its rolls and all that grows on it are drawn over it (see `landArt`).
+  o += filled(under(edge(-3, 2, 19, 15)), "land");
+  // Three broken lines once lay across the turf. Their numbers are still taken, so that the stones below lie where they did.
+  for (let k = 0; k < 3; k++) broken(edge(0, 0, 1, 21 + k * 2), [30, 130], [12, 70]);
+  const ground = o;
+  o = "";
+  // The beach: shingle, darker under the rocks of the points, with broken surf along the water's edge.
+  const sea = along(water);
+  o += filled(ribbon(sea, along(x => water(x) - beachWidth(x) + 2.6 * noise(x / 7, 89))), "sand");
+  o += filled(ribbon(along(x => water(x) - .7), along(x => water(x) - .7 - rockiness(x) * Math.max(0, beachWidth(x) - 1 + 2.5 * noise(x / 8, 90)))), "bed");
+  o += stroked(broken(along(x => water(x) + 1.1), [4, 27], [3, 15]), "surf", .9, .9);
+
+  // The highest on the screen that a thing between two places along the shore may reach without standing in the sea.
+  const limit = (from, to) => { let top = -Infinity; for (let x = from; x <= to + 1; x++) top = Math.max(top, py(x, water(x))); return top + .6 * S; };
+  const pebbles = ["", "", ""];
+  for (let n = Math.floor(2 * half * 1.1); n > 0; n--) {
+    const x = random(-half, half), r = .6 + random() ** 2 * 1.3;
+    const y = Math.max(py(x, water(x) - random() * beachWidth(x)), limit(x - r * 1.7, x + r * 1.7) + r * 1.3 * S);
+    pebbles[Math.floor(random(0, 2.99))] += closed(stone([px(x), y], r * 1.3, r, 6, .25, true));
+  }
+  pebbles.forEach((d, tone) => o += filled(d, `shingle${tone}`));
+
+  // A boulder `depth` inland of the water's edge, with its lit face; it is drawn back if any of it would reach past
+  // that edge.
+  const boulders = [];
+  const boulder = (x, depth, size, jagged = false) => {
+    let up = water(x) - depth;
+    const r = jagged ? Math.min(5, size * .85) : size, flat = jagged ? .9 : .77, rough = jagged ? .27 : .17;
+    const sides = Math.floor(random(7, 9.99)), tone = Math.floor(random(0, 3.99)), rx = r * random(1, 1.45), ry = r * flat * random(.8, 1.15);
+    const cx = px(x), cy = py(x, up);
+    let body = stone([cx, cy], rx, ry, sides, rough, !jagged);
+    let face = stone([cx - rx * random(.05, .28) * S, cy - ry * random(.16, .34) * S], rx * random(.45, .66), ry * random(.4, .58), Math.max(4, sides - 2), rough, !jagged);
+    const xs = body.map(p => p[0]), left = Math.min(...xs), right = Math.max(...xs);
+    const over = limit((left - W / 2) / S, (right - W / 2) / S) - Math.min(...body.map(p => p[1]));
+    if (over > 0) { const back = ([a, b]) => [a, b + over]; body = body.map(back); face = face.map(back); up -= over / S; }
+    boulders.push({ up, body, face, tone, wide: (right - left) / S });
+  };
+  // The points: boulders tumbled together, bigger the farther out on the point.
+  for (let x = -half; x < half;) {
+    const p = rockiness(x);
+    if (p <= .3) { x += 4; continue; }
+    const r = 2.4 + random(0, 2.6) + p * 3, jagged = random() < .17;
+    boulder(x, r * .8 + random(0, 3), r, jagged);
+    if (random() < .85) boulder(x + random(-5, 5), beachWidth(x) * random(.55, .95), 1.6 + random(0, 2.6) * p);
+    if (random() < .4) boulder(x + random(-8, 8), random(1, 4), random(.9, 1.9));
+    x += r * random(1.2, 1.9) + (random() < .12 ? random(4, 10) : 0);
+  }
+  // The coves: shingle, with a small group of rocks here and there.
+  for (let x = -half + random(0, 26); x < half; x += random(20, 52)) {
+    if (rockiness(x) >= .3) continue;
+    const big = random(3, 6.5);
+    boulder(x, beachWidth(x) * random(.45, .75), big, random() < .2);
+    for (let n = Math.floor(random(1, 4.9)); n > 0; n--) boulder(x + random(-1.9, 1.9) * big, beachWidth(x) * random(.15, .95), random(1.1, big * .5));
+  }
+  // From the back, so that a nearer rock lies over a farther one.
+  for (const rock of boulders.sort((a, b) => b.up - a.up)) {
+    o += `<path d="${closed(rock.body)}" style="fill:var(--body${rock.tone});stroke:var(--stoneEdge);stroke-width:${(.5 * S).toFixed(2)};stroke-linejoin:round"/>`;
+    if (rock.wide > 5) o += filled(closed(rock.face), `face${rock.tone}`);
+  }
+  // Turf that comes down over the beach in uneven tongues.
+  let clumps = "";
+  for (let x = -half; x < half; x += random(9, 34)) {
+    const r = random(2, 4.6);
+    for (let n = Math.floor(random(1, 4.9)); n > 0; n--) {
+      const home = x + random(-r, r) * 1.8;
+      clumps += closed(stone([px(home), py(home, water(home) - beachWidth(home) + random(-2.5, 1.5))], r * random(.8, 1.5), r * random(.4, .75), 7, .35, true));
+    }
+  }
+  return { ground, beach: o + filled(clumps, "land") };
+}
+
+// The lie of the land, as the game's (Sources/GlimreefCore/LandShape.swift): an uneven height field lit from the upper
+// left, so that the ground rolls with no two rises alike. Places are the game's points, `x` from the middle of the sea
+// and `y` up, the shore's baseline at 100.
+const corners = new Map();
+const corner = (i, j, seed) => {
+  const key = seed * 1e8 + (i + 5000) * 1e4 + (j + 5000);
+  let v = corners.get(key);
+  if (v === undefined) {
+    let z = BigInt.asUintN(64, BigInt(i) * 374761393n + BigInt(j) * 668265263n + BigInt(seed) * 1442695041n);
+    z = BigInt.asUintN(64, (z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n);
+    z = BigInt.asUintN(64, (z ^ (z >> 27n)) * 0x94D049BB133111EBn);
+    corners.set(key, v = Number((z ^ (z >> 31n)) % 10000n) / 5000 - 1);
+  }
+  return v;
+};
+const lieNoise = (x, y, seed) => {
+  const i = Math.floor(x), j = Math.floor(y), across = x - i, up = y - j, u = across * across * (3 - 2 * across), v = up * up * (3 - 2 * up);
+  const low = lerp(corner(i, j, seed), corner(i + 1, j, seed), u), high = lerp(corner(i, j + 1, seed), corner(i + 1, j + 1, seed), u);
+  return lerp(low, high, v);
+};
+const ROLLS = 19, HUMMOCKS = 4.5, GRAIN = 1;
+const lie = (x, y) => {
+  const bend = lieNoise(x / 90, y / 60, 5) * 22, a = x * .96 + y * .28, b = y * .96 - x * .28;
+  return ROLLS * lieNoise((a + bend) / 74, (b + bend * .5) / 38, 11) + HUMMOCKS * lieNoise((b + x) / 31, (y - bend) / 17, 23) + GRAIN * lieNoise(x / 8, y / 6, 37);
+};
+// The ground's rolls as two pictures, by day and by night, a pixel to each of the game's points: from `left` across
+// `wide`, from `top` down `tall`, up to a little short of the shore line and fading out at the foot.
+function rolls(left, top, wide, tall, shore) {
+  const w = Math.ceil(wide), h = Math.ceil(tall), canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const paper = canvas.getContext("2d");
+  if (!paper) return null;
+  const heights = new Float64Array((w + 2) * (h + 2));
+  for (let row = 0; row < h + 2; row++) for (let col = 0; col < w + 2; col++) heights[row * (w + 2) + col] = lie(left + col - .5, top - row + .5);
+  const pictures = [["#c8dc98", "#66884c"], ["#385e4c", "#102624"]].map(([lit, shade]) => {
+    const image = paper.createImageData(w, h), inks = [hex(lit), hex(shade)];
+    for (let col = 0; col < w; col++) {
+      const x = left + col + .5, edge = shore(x) - 9;
+      for (let row = 0; row < h; row++) {
+        const y = top - row - .5;
+        if (y >= edge) continue;
+        const i = (row + 1) * (w + 2) + col + 1;
+        const across = (heights[i + 1] - heights[i - 1]) / 2, up = (heights[i - w - 2] - heights[i + w + 2]) / 2;
+        const t = clamp((across * .55 - up * .8) * 1.15 + heights[i] / (ROLLS + HUMMOCKS) * .35, -1, 1);
+        const alpha = Math.min(1, Math.abs(t)) * .85 * Math.min(1, (edge - y) / 7) * clamp((y - (top - h)) / 22);
+        image.data.set([...inks[t > 0 ? 0 : 1], 255 * alpha], (row * w + col) * 4);
+      }
+    }
+    paper.putImageData(image, 0, 0);
+    return canvas.toDataURL();
+  });
+  return { w, h, day: pictures[0], night: pictures[1] };
+}
+
+// The land in front of the shore, as the game's (App/Game/LandArt.swift): the rolling ground, tussocks of grass in
+// drifts, broad-leaved plants, a few bushes, fallen leaves, flowers and pebbles, and a hem of grass along the back of
+// the beach. `built` are the places of the page's buildings, `lamps` those whose light the flowers are seen by.
+function landArt(built, harbour, lamps) {
+  let state = 31337;
+  const random = (a = 0, b = 1) => { state = (state * 16807) % 2147483647; return a + (b - a) * state / 2147483647; };
+  const left = -W / 2 / S - 3, span = W / S + 6, bottom = 100 - (H - base) / S - 2;
+  const shore = x => 100 + (base - shoreY(W / 2 + x * S)) / S;
+  const inside = ([x0, y0, x1, y1], [x, y], r) => x > x0 - r && x < x1 + r && y > y0 - r && y < y1 + r;
+  const free = (p, r) => !built.some(box => inside(box, p, r)) && (r < 6 || !inside(harbour, p, r));
+  const place = inland => { const x = random(left, left + span); return [x, random(bottom + 1, Math.max(bottom + 2, shore(x) - inland))]; };
+
+  // Shapes are gathered in order, neighbours of one colour into one path.
+  const shapes = [];
+  const add = (d, style, extra = "") => {
+    const last = shapes[shapes.length - 1];
+    if (last && last.style === style && last.extra === extra) last.d += d; else shapes.push({ d, style, extra });
+  };
+  const filled = (d, name, opacity = 1) => add(d, `fill:var(--${name})`, opacity === 1 ? "" : ` opacity="${opacity}"`);
+  const stroked = (d, name, width) => add(d, `fill:none;stroke:var(--${name});stroke-width:${width}`);
+  const n = v => v.toFixed(1), pt = ([x, y]) => `${n(x)},${n(y)}`;
+  const blob = ([cx, cy], rx, ry, sides, rough) => {
+    const turn = random(0, 6.28);
+    const c = Array.from({ length: sides }, (_, k) => { const a = turn + 2 * Math.PI * (k + random(-.3, .3)) / sides, f = 1 + random(-rough, rough); return [cx + Math.cos(a) * rx * f, cy + Math.sin(a) * ry * f]; });
+    const between = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return `M${pt(between(c[sides - 1], c[0]))}${c.map((p, k) => `Q${pt(p)} ${pt(between(p, c[(k + 1) % sides]))}`).join("")}Z`;
+  };
+  const tussock = ([cx, cy], blades, height, ink) => {
+    const wind = 1.6 * noise(cx / 70, 211) + .7;
+    let dark = "", light = "";
+    for (let k = 0; k < blades; k++) {
+      const x = cx + random(-height * .45, height * .45), y = cy + random(-1.2, 1.2), h = height * random(.45, 1.15), lean = random(-.65, .65) * h + wind;
+      const tip = [x + lean, y + h * random(.75, 1)], isDark = random() < .6;
+      const blade = `M${pt([x - .7, y])}Q${pt([x + lean * .12, y + h * .72])} ${pt(tip)}Q${pt([x + lean * .3, y + h * .55])} ${pt([x + .7, y])}Z`;
+      if (isDark) dark += blade; else light += blade;
+    }
+    if (dark) filled(dark, `grass${ink}`);
+    if (light) filled(light, `grass${(ink + 2) % 4}`);
+  };
+  const leaf = ([x, y], angle, length, width, name, rib) => {
+    const d = [Math.cos(angle) * length, Math.sin(angle) * length * .75], o = [-Math.sin(angle) * width, Math.cos(angle) * width * .75];
+    const tip = [x + d[0], y + d[1]], half = [x + d[0] * .48, y + d[1] * .48];
+    filled(`M${pt([x, y])}Q${pt([half[0] + o[0], half[1] + o[1]])} ${pt(tip)}Q${pt([half[0] - o[0], half[1] - o[1]])} ${pt([x, y])}Z`, name);
+    if (rib) stroked(`M${pt([x, y])}L${pt([x + d[0] * .82, y + d[1] * .82])}`, "vein", .4);
+  };
+  const rosette = ([x, y], size) => {
+    const count = Math.floor(random(4, 8.9)), turn = random(0, 6.28);
+    filled(blob([x + 1, y - 1], size * .9, size * .4, 8, .2), "leafShade", .35);
+    for (let k = 0; k < count; k++) {
+      const a = turn + 2 * Math.PI * (k + random(-.25, .25)) / count;
+      leaf([x, y], a, size * random(.65, 1.25), size * random(.28, .45), `leaf${Math.floor(random(0, 3.99))}`, size > 6);
+    }
+  };
+  // Petals and hearts, coloured by `light`: at night each is seen only as far as the lamps reach it.
+  const reached = ([x, y]) => clamp(lamps.reduce((sum, [lx, ly, clear]) => {
+    const d = Math.hypot(x - lx, y - ly) / METRE, h2 = .08 * .08;
+    return sum + (clear * clear + h2) / (d * d + h2) * Math.exp(-d / 6);
+  }, 0)).toFixed(3);
+  const blossom = (kind, d, lit) => add(d, "", ` class="${kind}" data-lit="${lit}"`);
+  const bush = ([x, y], r, blooming) => {
+    filled(blob([x + r * .35, y - r * .12], r * 1.25, r * .36, 10, .25), "bushShade", .45);
+    const tall = random(.75, 1.05);
+    [[.28, 1, 7], [.55, .8, 7], [.82, .52, 5]].forEach(([lift, spread, count], layer) => {
+      let mass = "";
+      for (let k = 0; k < count; k++) mass += blob([x + random(-r, r) * spread - r * (lift - .5) * .25, y + r * lift * tall + random(-r, r) * .22 * spread], r * random(.26, .46), r * random(.2, .36), 7, .3);
+      filled(mass, `bush${layer}`);
+      for (let k = Math.floor(r * spread * 1.1); k > 0; k--) {
+        const a = random(-.3, 3.45);
+        leaf([x + Math.cos(a) * r * spread * random(.75, 1.15), y + r * lift * tall + Math.sin(a) * r * .34 * spread], a + random(-.7, .7), random(2.2, 3.8), 1.3, `bush${layer}`, false);
+      }
+    });
+    if (!blooming) return;
+    let petals = "";
+    for (let k = Math.floor(r * 1.3); k > 0; k--) petals += blob([x + random(-r, r) * .8, y + r * random(.3, 1) * tall], random(.8, 1.4), random(.7, 1.2), 6, .2);
+    blossom("petal", petals, reached([x, y]));
+  };
+  const flowers = ([cx, cy], count) => {
+    for (let k = 0; k < count; k++) {
+      const x = cx + random(-11, 11), y = cy + random(-5, 5);
+      if (!free([x, y], 2) || y >= shore(x) - 16) continue;
+      stroked(`M${pt([x + random(-1.5, 1.5), y - random(2.5, 5)])}L${pt([x, y])}`, "stalk", .6);
+      const r = random(.8, 1.35), turn = random(0, 6.28), lit = reached([cx, cy]);
+      let petals = "";
+      for (let j = 0; j < 5; j++) {
+        const a = turn + j * 2 * Math.PI / 5, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * .75;
+        petals += `M${n(px - r * .7)},${py.toFixed(2)}a${(r * .7).toFixed(2)},${(r * .55).toFixed(2)} 0 1,0 ${(r * 1.4).toFixed(2)},0a${(r * .7).toFixed(2)},${(r * .55).toFixed(2)} 0 1,0 ${(-r * 1.4).toFixed(2)},0Z`;
+      }
+      blossom("petal", petals, lit);
+      blossom("heart", `M${n(x - .5)},${y.toFixed(2)}a.5,.45 0 1,0 1,0a.5,.45 0 1,0 -1,0Z`, lit);
+    }
+  };
+  const pebble = ([x, y], r) => { filled(blob([x, y], r * 1.3, r * .75, 7, .3), "pebble"); filled(blob([x - r * .2, y + r * .25], r * .7, r * .35, 6, .25), "pebbleTop"); };
+
+  // The numbers of things are the game's for 520 of its points of shore; a deeper foreground holds more.
+  const share = span / 520 * Math.max(1, (100 - bottom) / 104);
+  const things = [];
+  const scatter = (count, inland, size, drift, make) => {
+    const wanted = Math.floor(count * share);
+    for (let made = 0, tries = 0; made < wanted && tries < wanted * 12; tries++) {
+      const p = place(inland);
+      if (!free(p, size)) continue;
+      // Growth keeps to drifts, with bare ground between.
+      if (drift && noise(p[0] / 38 + noise(p[1] / 19, drift[0] + 1) * 1.4, drift[0]) + noise(p[1] / 23, drift[0] + 2) * .7 < drift[1]) continue;
+      things.push([p[1], () => make(p)]);
+      made++;
+    }
+  };
+  scatter(7, 34, 14, null, p => {
+    const r = random(8, 15);
+    bush(p, r, random() < .35);
+    const beside = [p[0] + r * random(.9, 1.5) * (random() < .5 ? -1 : 1), p[1] - random(2, 7)];
+    if (free(beside, 7)) bush(beside, r * random(.4, .6), false);
+  });
+  scatter(44, 26, 8, [421, -.1], p => rosette(p, random(3.5, 8.5)));
+  scatter(190, 22, 4, [431, -.1], p => { const h = random(3, 10); tussock(p, Math.floor(random(3, 9.9)), h, Math.floor(random(0, 2.99))); });
+  scatter(90, 24, 3, [441, .1], p => leaf(p, random(0, 6.28), random(2.5, 4.5), random(1, 1.8), `fallen${Math.floor(random(0, 2.99))}`, false));
+  scatter(9, 26, 6, null, p => flowers(p, Math.floor(random(2, 6.9))));
+  scatter(12, 24, 3, null, p => pebble(p, random(1, 3)));
+  for (const [, make] of things.sort((a, b) => b[0] - a[0])) make();
+  for (let x = left; x < left + span; x += random(3, 17)) {
+    const c = [x, shore(x) - random(12, 21)];
+    if (free(c, 0)) tussock(c, Math.floor(random(3, 8.9)), random(2.5, 6.5), Math.floor(random(0, 1.99)));
+  }
+
+  const top = 170, ground = rolls(left, top, span, top - bottom, shore);
+  const frame = `transform="translate(${W / 2},${base + 100 * S}) scale(${S},${-S})"`;
+  const pictures = ground ? ["day", "night"].map(when => `<image class="by${when}" href="${ground[when]}" width="${ground.w * S}" height="${ground.h * S}" x="${W / 2 + left * S}" y="${base + (100 - top) * S}" preserveAspectRatio="none"/>`).join("") : "";
+  return { rolls: pictures, grown: `<g ${frame}>${shapes.map(p => `<path d="${p.d}"${p.style ? ` style="${p.style}"` : ""}${p.extra}/>`).join("")}</g>` };
+}
 
 // The far islands, each with a shape of its own, in a box 1 wide and 1 high standing on the horizon.
 const ISLES = {
@@ -53,6 +380,7 @@ function islands() {
 }
 
 function draw(width, height) {
+  if (drawn && width !== W) moor(); // a new width lays the shore out afresh, so the tender starts again from home
   W = width; H = height;
   S = clamp(Math.min(W / 300, H / 540), 1.1, 2.1);
   base = H * (W < 760 ? 0.76 : 0.81); horizon = H * (W < 760 ? 0.465 : 0.47); seed = 7;
@@ -60,11 +388,13 @@ function draw(width, height) {
   // the collectors on the land below the cottage, and the harbour mouth in the shore to the right.
   const lx = 46 * S; lamp = { x: lx, y: shoreY(lx) + 19 * S };
   const hx = lx + 40 * S, house = { x: hx, y: shoreY(hx) + 32 * S };
-  mouth = { x: W * (W < 700 ? 0.68 : 0.62), half: 22 * S }; mouth.y = shoreY(mouth.x);
+  mouth = { x: W * (W < 700 ? 0.68 : 0.62), half: 28.3 * S }; mouth.y = shoreY(mouth.x); // as wide as the game's, 0.3 m
   const top = { x: lamp.x, y: lamp.y - 108 * S }; lamp.top = top;
   const sea = mouth.y - horizon;
-  if (trip) trip.way = null; // the way of a trip under way is laid again for the new size
+  pictured = false; // a picture is taken afresh for the new size
   // The unseen charges that bend the field.
+  const afloat = []; // the water's edge across the page, and over the harbour the seaward side of its footing
+  for (let x = -12; x <= W + 12; x += 3) { const edge = shoreY(x) - water((x - W / 2) / S) * S; afloat.push(`${x},${(Math.abs(x - mouth.x) < mouth.half + 17 * S ? Math.min(edge, mouth.y - 19 * S) : edge).toFixed(1)}`); }
   charges = [[W * .22, horizon + sea * .30, 1, 1], [W * .50, horizon + sea * .55, -1, 1.3], [W * .79, horizon + sea * .22, 1, .9], [W * .94, horizon + sea * .72, -1, .8], [W * .06, horizon + sea * .08, -1, .7]];
   let o = `<defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--skyTop)" style="stop-color:var(--skyTop)"/><stop offset="1" style="stop-color:var(--skyLow)"/></linearGradient>
@@ -73,6 +403,7 @@ function draw(width, height) {
     <radialGradient id="glow"><stop offset="0" stop-color="#ffd98a" stop-opacity=".8"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".22"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
     <linearGradient id="ray" gradientUnits="userSpaceOnUse" x1="${top.x}" y1="0" x2="${top.x + W * 1.1}" y2="0"><stop offset="0" stop-color="#fff1c2" stop-opacity=".75"/><stop offset=".35" stop-color="#ffd98a" stop-opacity=".32"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></linearGradient>
     <clipPath id="offing"><rect y="${horizon}" width="${W}" height="${H}"/></clipPath>
+    <clipPath id="afloat"><path d="M-12,0 L${afloat.join(" L")} L${W + 12},0 Z"/></clipPath>
     <clipPath id="inlet"><rect width="${W}" height="${mouth.y + 26 * S}"/></clipPath>
   </defs>
   <rect width="${W}" height="${horizon + 2}" fill="url(#sky)"/><g id="stars"></g>
@@ -80,20 +411,23 @@ function draw(width, height) {
   <g id="moon"><mask id="bite"><circle r="${17 * S}" fill="#fff"/><circle cx="${-8 * S}" cy="${-5 * S}" r="${15 * S}" fill="#000"/></mask><circle r="${16 * S}" style="fill:var(--moonlight)" mask="url(#bite)"/></g>`;
   o += islands();
   o += `<rect y="${horizon}" width="${W}" height="${H - horizon}" fill="url(#field)"/><g id="field-lines" clip-path="url(#offing)"></g>`;
-  // The shore, drawn in the same bands as the game's.
-  o += `<path d="${ribbon(line(-36, 3, .07, 0), line(0, 0, 0, 0))}" ${fill("shallow")} opacity=".85"/><path d="M${line(-18, 2, .09, 1).join(" L")}" style="fill:none;stroke:var(--depthLine);stroke-width:1"/>`;
-  o += `<path d="M0,${H} L${line(2, 0, 0, 0).join(" L")} L${W},${H} Z" ${fill("land")}/>`;
-  o += `<path d="${ribbon(line(70, 8, .05, 1), [`0,${H}`, `${W},${H}`])}" ${fill("inland")}/>`;
-  [32, 56, 86].forEach((d, k) => o += `<path d="M${line(d, 2 + k * 2, .06, k * 1.7).join(" L")}" style="fill:none;stroke:var(--contour);stroke-width:.9" opacity="${.55 - .1 * k}"/>`);
-  o += `<path d="${ribbon(line(-3, 3, .25, 0), line(4, 0, 0, 0))}" ${fill("wet")}/><path d="${ribbon(line(0, 3.5, .45, 1), line(14, 3, .4, 0))}" ${fill("rock")}/><path d="${ribbon(line(4, 2.5, .31, 2), line(11, 2, .27, 0))}" ${fill("boulder")}/>`;
-  for (let x = 6 * S; x < W; x += 13 * S) { const r = rnd(2.2, 4.2) * S; o += `<ellipse cx="${x}" cy="${shoreY(x) + 3 * S}" rx="${r * 1.2}" ry="${r}" ${fill("boulder")}/>`; }
-  for (let n = 0; n < 130; n++) { const x = rnd(6, W - 6), y = rnd(shoreY(x) + 32 * S, H - 4); if (x < 150 * S && y < shoreY(x) + 130 * S) continue; o += `<path d="M${x},${y} l${-2 * S},${-5 * S} M${x},${y} v${-6 * S} M${x},${y} l${2 * S},${-5 * S}" style="stroke:var(--tuft);stroke-width:${S * .8};stroke-linecap:round"/>`; }
+  // The shore, the game's own: the turf, the rolls of the ground, the beach, and all that lies and grows on the land,
+  // clear of the buildings.
+  const flat = (x, y) => [(x - W / 2) / S, 100 + (base - y) / S];
+  const box = (x0, y0, x1, y1) => [...flat(x0, y1), ...flat(x1, y0)];
+  const land = landArt(
+    [box(lamp.x - 26 * S, lamp.y - 24 * S, lamp.x + 26 * S, lamp.y + 16 * S), box(house.x - 30 * S, house.y - 30 * S, house.x + 30 * S, house.y + 10 * S),
+      box(24 * S, house.y + 8 * S, 110 * S, house.y + 60 * S)],
+    box(mouth.x - mouth.half - 26 * S, mouth.y - 30 * S, mouth.x + mouth.half + 26 * S, mouth.y + 44 * S),
+    [...[-1, 1].map(side => [...flat(mouth.x + side * (mouth.half + 3 * S), mouth.y - 15 * S), .2]), [...flat(house.x - 8 * S, house.y - 5 * S), .18]]);
+  const shore = shoreArt();
+  o += shore.ground + land.rolls + shore.beach + land.grown;
   // The harbour mouth: a stone footing round three sides of its water, which is shaded under the back wall where there
   // is a way on, a quay arm on either side and a lamp on each tip.
   o += `<rect x="${mouth.x - mouth.half - 17 * S}" y="${mouth.y - 19 * S}" width="${(mouth.half + 17 * S) * 2}" height="${54 * S}" rx="${11 * S}" style="fill:var(--footing);stroke:var(--rimEdge);stroke-width:${S * .8}"/>`;
   o += `<rect x="${mouth.x - mouth.half}" y="${mouth.y - 19.4 * S}" width="${mouth.half * 2}" height="${45.4 * S}" ${fill("sea")}/>`;
   for (const deep of [7, 5.5, 4, 2.8, 1.6]) o += `<rect x="${mouth.x - mouth.half}" y="${mouth.y + (26 - deep) * S}" width="${mouth.half * 2}" height="${deep * S}" ${fill("shade")} opacity=".13"/>`;
-  o += `<ellipse class="night" cx="${mouth.x}" cy="${mouth.y - 4 * S}" rx="${mouth.half * 2.4}" ry="${mouth.half * 1.3}" fill="url(#glow)" opacity=".7"/>`;
+  o += `<ellipse class="night" cx="${mouth.x}" cy="${mouth.y - 4 * S}" rx="${53 * S}" ry="${29 * S}" fill="url(#glow)" opacity=".7"/>`;
   for (const side of [-1, 1]) { const x = mouth.x + side * (mouth.half + 3 * S); o += `<rect x="${x - 4 * S}" y="${mouth.y - 18 * S}" width="${8 * S}" height="${42 * S}" rx="${4 * S}" style="fill:var(--rim);stroke:var(--rimEdge);stroke-width:${S * .8}"/><circle class="night" cx="${x}" cy="${mouth.y - 15 * S}" r="${15 * S}" fill="url(#glow)"/><circle cx="${x}" cy="${mouth.y - 15 * S}" r="${3 * S}" style="fill:var(--lampGlass)"/>`; }
   // The tender and the carriers, over the shore so that they can come into the harbour.
   o += `<g id="traffic"></g>`;
@@ -151,198 +485,290 @@ function fieldLines(now) {
   $("#field-lines").innerHTML = o;
 }
 
-// Carriers wait out at sea, somewhere new on every visit: one in each third of the water, in a shape picked afresh.
-// Each number is the length of its drawing; the two longest are left out, as there is no room to bring them round.
-const LONG = { 0: 28, 1: 54, 2: 100, 5: 50, 6: 40 };
-const arrival = (third, born) => {
-  const free = Object.keys(LONG).map(Number).filter(k => !(innerWidth < 760 && LONG[k] > 60) && !fleet.some(c => c && c.third !== third && c.kind === k));
-  return { third, born, u: Math.random(), v: Math.random(), kind: free[Math.floor(Math.random() * free.length)], phase: Math.random() * 6,
-    face: (Math.random() < .5 ? 180 : 0) + 40 * Math.random() - 20 };
-};
+// A carrier and the tender as the game draws them by night (App/Game/GameScene.swift: spawnVessel, makeGlimNode,
+// styleHull and makeLantern; change them there and here together). Lengths are the game's points about the middle of
+// each, and the shapes are written as there, y up.
+const METRE = 377 / 2;
+// Where the glims of a crew ride: the Lead first.
+const CREWS = [[[0, 0]], [[0, 0], [.065, .02]], [[0, 0], [-.05, .03], [.05, .03]], [[0, 0], [-.05, .03], [.05, .03], [0, .06]]]
+  .map(crew => {
+    const at = crew.map(([x, y]) => [x * METRE, y * METRE]), mean = [0, 1].map(i => at.reduce((sum, p) => sum + p[i], 0) / at.length);
+    const spread = [0, 1].map(i => Math.max(...at.map(p => p[i])) - Math.min(...at.map(p => p[i])));
+    return { glims: at.map(p => [p[0] - mean[0], p[1] - mean[1]]), w: spread[0] / 2 + 14, h: spread[1] / 2 + 11, radius: .07 * METRE + spread[0] / 2 };
+  });
+const KINDS = { runner: 4, twin: 2, elder: 1, fleeting: 2, changeling: 1 }; // the other glims of a crew, and how common each is
+const n1 = v => +v.toFixed(2);
+const gemPath = (points, colour) => `<path d="M${points.map(([x, y]) => `${n1(x)},${n1(-y)}`).join(" L")} Z" fill="${colour}"/>`;
+const around = (n, r, turn = 0) => Array.from({ length: n }, (_, i) => [r * Math.cos(turn + 2 * Math.PI * i / n), r * Math.sin(turn + 2 * Math.PI * i / n)]);
+function gem(kind) {
+  const k = .38, of = points => points.map(([x, y]) => [x * k, y * k]);
+  if (kind === "runner") { // a dart pointing along +x, with short speed lines behind it
+    const trails = [-1.6, 0, 1.6].map((y, i) => `<path d="M${n1((-14 - i * 5) * k)},${-y} H${n1((-24 - i * 3) * k)}" stroke="#ff6a2b" stroke-opacity="${n1(.7 - .2 * i)}" stroke-width=".9" stroke-linecap="round"/>`).join("");
+    return trails + gemPath(of([[-12, 9], [14, 0], [-12, -9], [-6, 0]]), "#ff6a2b") + gemPath(of([[-6, 0], [14, 0], [-12, -9]]), "#d94a10");
+  }
+  if (kind === "twin") return [-9, 9].map(x => gemPath(of([[x, 9], [x + 7, 0], [x, -9], [x - 7, 0]]), "#2fa8ff") + gemPath(of([[x, 0], [x + 7, 0], [x, -9]]), "#1b78c4")).join("");
+  if (kind === "elder") return gemPath(around(6, 14 * k), "#b57a05") + gemPath(around(6, 10 * k), "#eaa317") + gemPath(around(6, 5 * k), "#b57a05");
+  if (kind === "fleeting") { const r = 15 * k, q = 3.5 * k; return gemPath([[0, r], [q, q], [r, 0], [q, -q], [0, -r], [-q, -q], [-r, 0], [-q, q]], "#c6f432"); }
+  const corners = around(3, 15 * k, Math.PI / 2); // the changeling, a triangle in three colours
+  return ["#b24bff", "#ff5fb0", "#3fd0ff"].map((colour, i) => gemPath([[0, 0], corners[i], corners[(i + 1) % 3]], colour)).join("");
+}
+const GEMS = Object.fromEntries(Object.keys(KINDS).map(kind => [kind, gem(kind)]));
+const GEM_GLOW = { runner: "#ff6a2b", twin: "#2fa8ff", elder: "#eaa317", fleeting: "#c6f432", changeling: "#b24bff" };
+// The Lead: a ringed ivory disc with a ^ ^ face.
+const LEAD = `<circle r="12" fill="#fff1c2" opacity=".22"/><circle r="8.5" fill="none" stroke="#fff1c2" stroke-opacity=".9"/><circle r="6.2" fill="#fff1c2"/><path d="M-3.8,-.3 L-2.4,-1.9 L-1,-.3 M1,-.3 L2.4,-1.9 L3.8,-.3" fill="none" stroke="#3a3328" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/>`;
+const oval = (w, h) => `M${n1(-w)},0 A${n1(w)},${n1(h)} 0 1 0 ${n1(w)},0 A${n1(w)},${n1(h)} 0 1 0 ${n1(-w)},0 Z`;
+// The paper-lantern cage round a crew. The cage never turns; only a runner's darts point the way it goes (`travel`).
+// Going in (`inward`, how far out its middle still is, in points) each glim is lost from view at the back of the mouth.
+function carrierArt(c, travel, inward = null) {
+  const crew = CREWS[c.crew];
+  const cage = `<path d="${oval(crew.w, crew.h)} ${oval(crew.w * .55, crew.h)}" fill="#3b4a5c" fill-opacity=".35" stroke="#8fa3b8" stroke-width="1.1"/><rect x="-3" y="${n1(-crew.h - 3)}" width="6" height="3" rx="1" fill="#3b4a5c" fill-opacity=".35" stroke="#8fa3b8" stroke-width="1.1"/>`;
+  return cage + crew.glims.map(([x, y], i) => `<g transform="translate(${n1(x)},${n1(-y)})"${inward === null ? "" : ` opacity="${n1(clamp((inward + y + 21) / 8))}"`}>${i === 0 ? LEAD : `<circle r="9" fill="${GEM_GLOW[c.glim]}" opacity=".22"/><g${c.glim === "runner" ? ` transform="rotate(${n1(travel)})"` : ""}>${GEMS[c.glim]}</g>`}</g>`).join("");
+}
+// The tender, a leaf boat with its lantern lit and the ring about it.
+const TENDER = `<circle r="21" fill="none" stroke="#ffd98a" stroke-opacity=".45"/><path d="M0,-14 Q22,1 0,16 Q-22,1 0,-14 Z" fill="#3b4a5c" stroke="#8fa3b8"/><path d="M0,-11 V13 M0,2 Q4,1 5,-3 M0,6 Q-4,4 -5,1" fill="none" stroke="#8fa3b8" stroke-width=".8"/><circle r="3.6" fill="#ffd98a"/>`;
+
+// Carriers wait out at sea, somewhere new on every visit: one in each third of the water, each with a crew of its own.
 const fleet = [];
+const arrival = (third, born) => {
+  const others = fleet.filter(c => c && c.third !== third);
+  const crews = [0, 1, 2, 3].filter(i => !others.some(c => c.crew === i));
+  const kinds = Object.keys(KINDS).filter(k => !others.some(c => c.glim === k));
+  let pick = Math.random() * kinds.reduce((sum, k) => sum + KINDS[k], 0);
+  return { third, born, u: Math.random(), v: Math.random(), crew: crews[Math.floor(Math.random() * crews.length)],
+    glim: kinds.find(k => (pick -= KINDS[k]) < 0) || kinds[0], phase: Math.random() * 6, way: (Math.random() < .5 ? 180 : 0) + 40 * Math.random() - 20,
+    state: "waiting", p: null, goingIn: false };
+};
 for (let third = 0; third < 3; third++) fleet[third] = arrival(third, -1e9);
 
-const size = y => S * (.24 + .34 * clamp((y - horizon) / (mouth.y - horizon)));
-const mooring = () => ({ x: mouth.x, y: mouth.y + 3 * S });
-const bezier = (a, b, c, u) => ({ x: (1 - u) ** 2 * a.x + 2 * (1 - u) * u * b.x + u * u * c.x, y: (1 - u) ** 2 * a.y + 2 * (1 - u) * u * b.y + u * u * c.y });
+// How many screen points one of the game's takes on a thing afloat: S in the harbour, less out toward the horizon.
+const size = y => S * (.62 + .38 * clamp((y - horizon) / (mouth.y - horizon)));
 const heading = (a, b) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
 const turnBy = (a, b) => ((b - a) % 360 + 540) % 360 - 180; // the shorter way round from one angle to another
-// Back to the mooring from anywhere off the middle: across to a place above the mouth, turning bow up on the way,
-// and only then straight down, as the hull only just fits between the quay arms.
-function homeward(from, turn, u) {
-  const home = mooring(), above = { x: home.x, y: Math.abs(from.x - home.x) < 2 ? from.y : Math.min(from.y, mouth.y - 64 * S) };
-  const across = smooth(0, .55, u), down = smooth(.55, 1, u);
-  return { x: lerp(from.x, above.x, across), y: lerp(lerp(from.y, above.y, across), home.y, down), turn: turn + turnBy(turn, 0) * across };
-}
 const spotOf = c => {
   const left = Math.max(W * .16, lamp.x + 56 * S), right = W > 1000 ? W - 260 : W * (W < 760 ? .92 : .88);
   return { x: lerp(left, right, (c.third + .25 + .5 * c.u) / 3), y: horizon + (mouth.y - horizon) * (.05 + .17 * c.v) };
 };
 
-// The way of one trip, as a line that the tender follows and its tow after it: straight up the middle of the harbour
-// mouth, clear of both quay arms; out to the right; back along under the waiting carriers; and from the left down into
-// the mouth again. A place on it is told by its distance from the mooring.
-function lay(chosen) {
-  const sea = mouth.y - horizon, home = mooring(), straight = Math.max(.34 * sea, 62 * S), top = { x: home.x, y: home.y - straight };
-  const under = [2, 1, 0].map(i => { const p = spotOf(fleet[i]); return { x: p.x, y: p.y + 30 * S, third: i }; });
-  const inside = x => clamp(x, lamp.x + 36 * S, W > 1000 ? W - 230 : W - 23 * S), level = f => horizon + sea * f;
-  const first = under[0], last = under[2];
-  const marks = [top];
-  if (first.x - top.x > 80 * S) marks.push({ x: lerp(top.x, first.x, .55), y: level(.56) });
-  marks.push({ x: inside(first.x + 30 * S), y: level(.34) }, ...under, { x: inside(last.x - 30 * S), y: level(.38) });
-  if (top.x - last.x > 80 * S) marks.push({ x: lerp(last.x, top.x, .45), y: level(.61) });
-  marks.push(top);
-  // A smooth curve through the marks, leaving the top of the straight upward and coming back to it downward.
-  const toward = i => {
-    if (i === 0) return { x: 0, y: -1 };
-    if (i === marks.length - 1) return { x: 0, y: 1 };
-    const dx = marks[i + 1].x - marks[i - 1].x, dy = marks[i + 1].y - marks[i - 1].y, n = Math.hypot(dx, dy) || 1;
-    return { x: dx / n, y: dy / n };
-  };
-  const points = [home], far = [0], reached = {};
-  const to = q => { const from = points[points.length - 1]; far.push(far[far.length - 1] + Math.hypot(q.x - from.x, q.y - from.y)); points.push(q); };
-  to(top);
-  for (let i = 0; i + 1 < marks.length; i++) {
-    const a = marks[i], b = marks[i + 1], reach = Math.hypot(b.x - a.x, b.y - a.y) / 3, u0 = toward(i), u1 = toward(i + 1);
-    const c1 = { x: a.x + u0.x * reach, y: a.y + u0.y * reach }, c2 = { x: b.x - u1.x * reach, y: b.y - u1.y * reach };
-    for (let n = 1; n <= 20; n++) {
-      const u = n / 20, v = 1 - u;
-      to({ x: v ** 3 * a.x + 3 * v * v * u * c1.x + 3 * v * u * u * c2.x + u ** 3 * b.x, y: v ** 3 * a.y + 3 * v * v * u * c1.y + 3 * v * u * u * c2.y + u ** 3 * b.y });
-    }
-    if (b.third !== undefined) reached[b.third] = far[far.length - 1];
-  }
-  to(home);
-  const berth = far[far.length - 1];
-  to({ x: home.x, y: home.y + 80 * S }); // on into the harbour, out of sight
-  const at = d => {
-    let i = 1; while (i < far.length - 1 && far[i] < d) i++;
-    const u = clamp((d - far[i - 1]) / Math.max(.001, far[i] - far[i - 1]));
-    return { x: lerp(points[i - 1].x, points[i].x, u), y: lerp(points[i - 1].y, points[i].y, u) };
-  };
-  const along = d => heading(at(d - 4), at(d + 4)); // the way of travel at a place, as an angle
-  // The tow, in the order the tender passes them: how far behind the tender each rides, with open water between.
-  const k = size(top.y);
-  let behind = 0, ahead = 44 * k + 20 * S;
-  const tow = under.filter(m => chosen.includes(m.third)).map(m => {
-    const half = LONG[fleet[m.third].kind] / 2 * k;
-    behind += ahead + half; ahead = half + 20 * S;
-    return { third: m.third, behind, from: reached[m.third] };
-  });
-  const letGo = berth - clamp(.8 * straight, 55 * S, straight), end = berth + behind + 22 * S;
-  return { at, along, tow, berth, letGo, end };
+// The tender and the carriers move as in the game (App/Game/GameScene.swift: updateTool, updateTow, haul, glideIn
+// and the buoys' lines; change them there and here together). The tender's bow stays up. A finger that is not there
+// sails it: out of the mouth, to each waiting carrier in turn, and home, where the carriers are cast off one by one
+// to glide in under the stone while it goes back to its mooring. Places are in the game's metres, `u` along the
+// shore from the middle of the mouth and `v` out to sea; speeds are the game's own.
+const PT = 1 / METRE; // one of the game's points, in metres
+const DOCK = { u: 0, v: -3 * PT }, GAP = .3, BACK = -26 * PT, TENDER_RADIUS = .07, BUOY_RADIUS = 11 * PT;
+const REACH = .6 * METRE; // of the tender's lantern, in points; a buoy's is three quarters of it
+const REST = 1500; // the pause in the harbour between two trips, in milliseconds
+const screenOf = p => ({ x: mouth.x + p.u * METRE * S, y: mouth.y - p.v * METRE * S });
+const seaOf = p => ({ u: (p.x - mouth.x) / (METRE * S), v: (mouth.y - p.y) / (METRE * S) });
+const shoreAt = u => (mouth.y - shoreY(mouth.x + u * METRE * S)) / (METRE * S); // how high the shore stands
+const apart = (a, b) => Math.hypot(a.u - b.u, a.v - b.v);
+const radiusOf = c => CREWS[c.crew].radius * PT;
+// Where a carrier is: where it has been moved to, or rocking on the field where it waits.
+const where = (c, now) => {
+  if (c.p) return screenOf(c.p);
+  const p = spotOf(c);
+  return { x: p.x + 5 * Math.sin(now / 1300 + c.phase), y: p.y + 3 * Math.sin(now / 900 + c.phase * 2) };
+};
+const loose = c => c.state === "waiting" || c.state === "drawn" || c.state === "held"; // there for the tender to catch
+
+const frozen = still || new URLSearchParams(location.search).has("t"); // a picture: the sea stands at one moment
+const ship = { u: DOCK.u, v: DOCK.v, du: 0, dv: 0, steered: false };
+let tow = [], trip = null, buoy = null, trips = 0, ready = 0, last = null, pictured = false, watched = [];
+function settle(c) { c.state = "waiting"; c.p = null; c.goingIn = false; }
+function moor() {
+  Object.assign(ship, { u: DOCK.u, v: DOCK.v, du: 0, dv: 0, steered: false });
+  fleet.forEach(settle); tow = []; trip = buoy = null; trips = 0; ready = 0;
 }
 
-// The tender is moored in the harbour mouth. By night it goes out, takes two or three carriers in tow one behind
-// another, and near the harbour steps aside so that they slip in through the middle of the mouth in turn; then it
-// returns to its mooring. The lighthouse keeps its beam on it all the while.
-const REST = 900, HOMING = 1500, MOVING = .9; // the last tenth of a trip is the tender's return to its mooring
-const frozen = still || new URLSearchParams(location.search).has("t"); // a picture: the trip stands at one moment
-let trip = null, homing = null, ready = 0, watched = [], moored = { x: 0, y: 0, turn: 0 }, trips = 0;
-// Every other trip, the first among them, the tender takes two and a single buoy is set to draw the third in: it
-// bends that carrier's way toward the harbour side of its water, where it waits for the next trip. On the others the
-// tender takes all three. Buoys are few and weaker than the tender, so one is used sparingly.
-const planned = (since, sparing) => {
-  const chosen = [0, 1, 2];
-  if (!sparing) return { since, chosen, buoy: null, way: null, length: 0 };
-  const [left] = chosen.splice(Math.floor(Math.random() * 3), 1), c = fleet[left];
-  const from = { third: left, u: c.u, v: Math.min(c.v, .35), face: c.face };
-  c.u = from.u < .5 ? .9 + .1 * Math.random() : .1 * Math.random(); c.v = 1; // where it will be, so the way passes below
-  return { since, chosen, buoy: { third: left, from, side: c.u > from.u ? 1 : -1 }, way: null, length: 0 };
-};
-// Where the buoy rides: a little beyond the place it draws its carrier to.
-const buoyAt = b => { const to = spotOf(fleet[b.third]); return { x: to.x + b.side * 30 * S, y: to.y + 2 * S }; };
-// The game's bell buoy, a round float with a cross frame and a small bell, with its rings running inward as they do
-// when it draws. `shown` runs from 0 to 1 as it is set and taken up again.
-function bellBuoy(now, p, shown) {
-  const k = size(p.y) * 2.4;
-  let rings = "";
-  for (let n = 0; n < 3; n++) { const f = 1 - (now / 1400 + n / 3) % 1; rings += `<circle r="${30 * f}" fill="none" stroke="#ffd98a" stroke-width="${1 / Math.max(.4, shown)}" opacity="${(.25 + .4 * Math.sin(Math.PI * f))}"/>`; }
-  return `<g class="buoy" opacity="${shown}">${at(p.x, p.y + 2 * Math.sin(now / 700), k * (1.5 - .5 * shown), `${rings}<circle r="14" fill="url(#glow)"/><circle r="9.5" style="fill:var(--rim);stroke:var(--rimEdge)"/><path d="M-9.5,0 H9.5 M0,-9.5 V9.5" style="stroke:var(--rimEdge);stroke-width:.8"/><circle cx="7" cy="-7" r="1.9" fill="#c9a24a"/><circle r="3.6" fill="#ffd98a"/>`)}</g>`;
+// Every other trip, the first among them, a single buoy is set out below one carrier while the tender fetches the
+// other two. It draws that one in and holds it on its line, until on the next trip the tender takes it off the line
+// and the buoy is lifted. Buoys are few and weaker than the tender, so one is used sparingly.
+function setOut(now) {
+  const order = [fleet[2], fleet[1], fleet[0]];
+  trip = { since: now, phase: "out", order, over: false };
+  if (trips++ % 2 === 0 && !buoy) {
+    // An outer one, which the tender's way does not pass.
+    const [c] = order.splice(Math.random() < .5 ? 0 : 2, 1), s = seaOf(spotOf(c)), u = s.u + (s.u > 0 ? -.12 : .12);
+    buoy = { c, u, v: Math.max(.45 + shoreAt(u), s.v - .3), du: 0, dv: 0, shown: 0, since: now };
+  }
 }
-// Gathers speed, holds it, and slows to a stop.
-const steady = u => { const e = .08, v = 1 / (1 - e); return u < e ? v * u * u / (2 * e) : u > 1 - e ? 1 - v * (1 - u) ** 2 / (2 * e) : v * (u - e / 2); };
-function voyage(q) {
-  const way = trip.way ||= lay(trip.chosen), { at, along, berth, letGo, end } = way;
-  trip.length ||= clamp(end / (38 * S) / MOVING * 1000, 16000, 30000);
-  const lead = end * steady(clamp(q / MOVING)), release = at(letGo), aside = { x: mouth.x + 52 * S, y: release.y - 10 * S };
-  const gone = clamp((lead - letGo) / (end - letGo)); // how far through letting the tow go, 0 to 1
-  let tender;
-  if (q >= MOVING) tender = homeward(aside, 180, (q - MOVING) / (1 - MOVING));
-  else if (lead > letGo) tender = { ...bezier(release, { x: aside.x, y: release.y }, aside, smooth(0, .4, gone)), turn: 180 };
-  else tender = { ...at(lead), turn: along(lead) + 90 };
-  return { way, lead, tender, holding: 1 - smooth(0, .12, gone) };
+// Where the finger is, or none when it has been lifted.
+function finger() {
+  if (!trip) return null;
+  if (trip.phase === "out") { if (apart(ship, { u: 0, v: .35 }) > .04) return { u: 0, v: .35 }; trip.phase = "fetch"; }
+  if (trip.phase === "fetch") {
+    const next = tow.length < 3 && trip.order.find(c => fleet[c.third] === c && loose(c));
+    if (next) return next.p || seaOf(spotOf(next));
+    trip.phase = "home";
+  }
+  // Down the middle of the way in, until nothing is left in tow.
+  if (tow.length) return { u: 0, v: ship.v > .55 || Math.abs(ship.u) > .15 ? .5 : -.06 };
+  return Math.abs(ship.u) > .1 ? { u: 0, v: .5 } : null;
+}
+const calm = p => 1 - smooth(.35, 1, Math.hypot(p.u, p.v)); // how near the harbour a place is, as it matters to a tow
+function sail(dt) {
+  const goal = finger(), to = goal || DOCK, du = to.u - ship.u, dv = to.v - ship.v, far = Math.hypot(du, dv);
+  let speed = (goal ? 170 : 90) * PT;
+  if (tow.length) {
+    speed = Math.min(speed, 170 * PT / (1 + .5 * tow.length));
+    if (goal) speed = Math.min(speed, (20 + 4 * far * METRE) * PT);
+    speed += (Math.min(speed, 28 * PT) - speed) * calm(ship);
+  }
+  const part = far > speed * dt ? speed * dt / far : 1;
+  ship.du = du * part / dt; ship.dv = dv * part / dt; ship.u += du * part; ship.v += dv * part;
+  ship.steered = !!goal;
+}
+function keepAfloat(p) { // off the shore, except at the harbour mouth
+  const floor = .12 + shoreAt(p.u);
+  if (Math.abs(p.u) > GAP / 2 && p.v < floor) { p.v = floor; p.dv = Math.max(0, p.dv); }
+}
+function haul(c, anchor, anchorRadius, home, dt) { // a carrier on a line to `anchor`, which is drawn in
+  const p = c.p, near = home ? calm(p) : 0;
+  c.line = Math.max(anchorRadius + radiusOf(c) + .06, c.line - lerp(.35, .15, near) * dt);
+  p.du -= p.u * 1.2 * near * dt;
+  const slow = Math.exp(-1.6 * (1 + 2 * near) * dt);
+  p.du *= slow; p.dv *= slow; p.u += p.du * dt; p.v += p.dv * dt;
+  const far = apart(p, anchor);
+  if (far > c.line) {
+    const u = (p.u - anchor.u) / far, v = (p.v - anchor.v) / far, parting = (p.du - anchor.du) * u + (p.dv - anchor.dv) * v;
+    p.u = anchor.u + u * c.line; p.v = anchor.v + v * c.line;
+    if (parting > 0) { p.du -= u * parting; p.dv -= v * parting; }
+  }
+  keepAfloat(p);
+}
+function glide(c, now, dt) { // cast off: to the middle of the way in, then straight through the mouth
+  const p = c.p, u = -p.u, v = (!c.goingIn && p.v > .2 ? .05 : -.6) - p.v, far = Math.hypot(u, v), ease = Math.min(1, 2.5 * dt);
+  p.du += (u / far * .16 - p.du) * ease; p.dv += (v / far * .16 - p.dv) * ease;
+  p.u += p.du * dt; p.v += p.dv * dt;
+  if (!c.goingIn) keepAfloat(p);
+  c.goingIn ||= p.v <= 0 && Math.abs(p.u) <= GAP / 2;
+  if (p.v + CREWS[c.crew].h * PT <= BACK) fleet[c.third] = arrival(c.third, now); // home; another comes in sight
+}
+// 0 outside the harbour's approach, up to 1 at the mouth.
+const funnel = p => {
+  const across = Math.abs(p.u) / (GAP / 2 + .5 * p.v);
+  return p.v > 0 && p.v < 1 && across < 1 ? (1 - across * across) * (1 - p.v) ** 2 : 0;
+};
+const clearWay = () => !fleet.some(c => c.state === "landing" && c.p.v > .12);
+function step(now, dt, active) {
+  if (!trip && active > .99 && now >= ready && apart(ship, DOCK) < .001) setOut(now);
+  if (trip && !trip.over && active === 0) { // day: the carriers are gone from view, and the tender goes home
+    fleet.forEach(settle); tow = []; buoy = null; trip.over = true; trip.phase = "home";
+  }
+  sail(dt);
+  // Near the mouth the first in tow is cast off, each after the one before has all but got in.
+  const first = tow[0];
+  if (first && clearWay() && first.p.v < .45 && funnel(first.p) > .02) {
+    first.state = "landing"; tow.shift();
+    if (tow[0]) tow[0].line = Math.max(tow[0].line, apart(tow[0].p, ship));
+  }
+  // A carrier near the tender, or near the last in tow, is caught on a line behind them.
+  if (trip && !trip.over && tow.length < 3) {
+    const tail = tow.length ? tow[tow.length - 1].p : ship;
+    let caught = null, nearest = .11;
+    for (const c of fleet.filter(loose)) {
+      const p = c.p || seaOf(where(c, now)), far = Math.min(apart(p, ship), apart(p, tail)) - radiusOf(c);
+      if (far < nearest) { caught = c; nearest = far; caught.at = p; }
+    }
+    if (caught) {
+      caught.p ||= { ...caught.at, du: 0, dv: 0 };
+      caught.line = apart(caught.p, tail); caught.state = "tow"; caught.since = now; tow.push(caught);
+    }
+  }
+  tow.forEach((c, i) => haul(c, i ? tow[i - 1].p : ship, i ? radiusOf(tow[i - 1]) : TENDER_RADIUS, true, dt));
+  // The buoy is set soon after the tender leaves, and lifted once the tender has taken what it held.
+  if (buoy && now - buoy.since > 600) {
+    const c = buoy.c, wanted = !buoy.lifted && loose(c);
+    buoy.lifted ||= !wanted;
+    buoy.shown = clamp(buoy.shown + (wanted ? 2.5 : -2.5) * dt);
+    if (!wanted && buoy.shown === 0) buoy = null;
+    else if (wanted && buoy.shown === 1) {
+      if (c.state === "waiting") { c.p = { ...seaOf(where(c, now)), du: 0, dv: 0 }; c.state = "drawn"; }
+      if (c.state === "drawn") {
+        const far = apart(c.p, buoy), slow = Math.exp(-1.2 * dt);
+        c.p.du = (c.p.du + (buoy.u - c.p.u) / far * .3 * dt) * slow; c.p.dv = (c.p.dv + (buoy.v - c.p.v) / far * .3 * dt) * slow;
+        c.p.u += c.p.du * dt; c.p.v += c.p.dv * dt;
+        if (far - radiusOf(c) < BUOY_RADIUS + .0675) { c.state = "held"; c.line = far; c.since = now; }
+      }
+      if (c.state === "held") haul(c, buoy, BUOY_RADIUS, false, dt);
+    }
+  }
+  fleet.filter(c => c.state === "landing").forEach(c => glide(c, now, dt));
+  // No carrier passes over another.
+  const afloat = fleet.filter(c => (c.state === "tow" || c.state === "landing") && !c.goingIn);
+  afloat.forEach((a, i) => afloat.slice(i + 1).forEach(b => {
+    const far = apart(a.p, b.p), over = radiusOf(a) + radiusOf(b) - far;
+    if (over <= 0 || far < 1e-6) return;
+    const u = (b.p.u - a.p.u) / far * over / 2, v = (b.p.v - a.p.v) / far * over / 2;
+    a.p.u -= u; a.p.v -= v; b.p.u += u; b.p.v += v;
+  }));
+  for (const c of fleet) if (c.p && Math.hypot(c.p.du, c.p.dv) > .02) c.way = Math.atan2(-c.p.dv, c.p.du) * 180 / Math.PI;
+  if (trip && trip.phase === "home" && !tow.length && apart(ship, DOCK) < .001 && !fleet.some(c => c.state === "landing")) {
+    trip = null; ready = now + REST;
+  }
+}
+
+// A lantern's pull, as the game draws it: three rings running inward, lying on the sea.
+function pull(now, p, reach, shown) {
+  let o = "";
+  for (let k = 0; k < 3; k++) {
+    const f = (now / 1000 * .7 + k / 3) % 1, r = reach * (1 - f);
+    o += `<ellipse cx="${p.x}" cy="${p.y}" rx="${r}" ry="${r * .55}" fill="none" stroke="#ffd98a" stroke-width="1.2" opacity="${(.45 * Math.sin(Math.PI * f) * shown).toFixed(3)}"/>`;
+  }
+  return o;
+}
+// The game's bell buoy, a round float with a cross frame and a small bell.
+function bellBuoy(now, p, shown) {
+  const k = size(p.y) * 1.1;
+  return `<g class="buoy" opacity="${shown}">${at(p.x, p.y + 2 * Math.sin(now / 700), k * (1.5 - .5 * shown), `<circle r="14" fill="url(#glow)"/><circle r="9.5" style="fill:var(--rim);stroke:var(--rimEdge)"/><path d="M-9.5,0 H9.5 M0,-9.5 V9.5" style="stroke:var(--rimEdge);stroke-width:.8"/><circle cx="7" cy="-7" r="1.9" fill="#c9a24a"/><circle r="3.6" fill="#ffd98a"/>`)}</g>`;
+}
+// A tow line, dashes running from the carrier toward what holds it.
+function towLine(now, from, fromRadius, to, radius, k, opacity) {
+  const dx = to.x - from.x, dy = to.y - from.y, far = Math.hypot(dx, dy);
+  if (opacity < .02 || far <= fromRadius + .8 * radius) return "";
+  return `<path class="tow" d="M${from.x + dx / far * .9 * fromRadius},${from.y + dy / far * .9 * fromRadius} L${to.x - dx / far * .8 * radius},${to.y - dy / far * .8 * radius}" stroke="#ffd98a" stroke-width="${1.8 * k}" stroke-linecap="round" stroke-dasharray="${1.5 * k} ${5.5 * k}" stroke-dashoffset="${(now * .022 % 7) * k}" opacity="${opacity}"/>`;
 }
 function traffic(now) {
   const active = smooth(.7, .95, night);
-  let run = null, q = 0;
   if (frozen) {
-    if (active > .99) {
-      trip ||= planned(0, true);
-      trip.way ||= lay(trip.chosen); trip.length ||= 20000;
-      q = still ? .6 : (now % trip.length) / trip.length;
-      run = voyage(q);
-    }
+    // A picture is the sea run on from a standing start to its moment.
+    if (active > .99 && !pictured) {
+      moor(); pictured = true;
+      const upTo = still ? 6 : now / 1000 % 30;
+      for (let t = 0; t < upTo; t += 1 / 30) step(now - (upTo - t) * 1000, 1 / 30, 1);
+    } else if (active <= .99 && pictured) { moor(); pictured = false; }
   } else {
-    // A trip starts once night has fallen. Day cuts it short only when its carriers have faded from view.
-    // The carriers brought in are followed by new ones out at sea; the one a buoy drew stays where it was drawn.
-    const finish = () => { trip.chosen.forEach(i => fleet[i] = arrival(i, now)); trip = null; };
-    if (trip && active === 0) { homing = { from: moored, since: now }; finish(); }
-    if (trip && trip.length && now - trip.since >= trip.length) { finish(); ready = now + REST; }
-    if (!trip && !homing && active > .99 && now >= ready) trip = planned(now, trips++ % 2 === 0);
-    if (trip) { q = trip.length ? (now - trip.since) / trip.length : 0; run = voyage(q); }
+    let left = last === null ? 0 : Math.min(.1, (now - last) / 1000);
+    for (; left > .001; left -= 1 / 30) step(now, Math.min(left, 1 / 30), active);
+    last = now;
   }
-  let tender = run ? run.tender : { ...mooring(), turn: 0 };
-  if (homing) {
-    const u = (now - homing.since) / HOMING;
-    if (u >= 1) homing = null;
-    else tender = homeward(homing.from, homing.from.turn, u);
-  }
-  moored = tender;
-  // The buoy is set soon after the tender leaves and taken up before it is home.
-  const buoy = run && trip.buoy, set = buoy ? smooth(.06, .1, q) * (1 - smooth(.8, .86, q)) : 0, float = buoy && buoyAt(buoy);
-  watched = active > 0 && (run || homing) ? [tender, ...(set > .5 ? [float] : [])] : [];
-  let o = "";
-  const carrier = (c, p, angle, opacity) => { const [xml, ax, ay] = ART.carriers[c.kind], k = size(p.y); if (opacity < .01) return ""; return `<g opacity="${opacity}" clip-path="url(#inlet)"><circle cx="${p.x}" cy="${p.y}" r="${46 * k}" fill="url(#glow)"/>${at(p.x, p.y, k, xml, angle, [ax, ay])}</g>`; };
-  const bob = (c, p, much) => ({ x: p.x + 5 * much * Math.sin(now / 1300 + c.phase), y: p.y + 3 * much * Math.sin(now / 900 + c.phase * 2) });
-  const ts = size(tender.y) * 1.25;
-  let lines = "", boats = "";
-  // The tow: each carrier waits where it is until the tender is far enough past, then falls in behind the one ahead.
-  const R = 45 * S;
-  let link = run && { x: tender.x, y: tender.y, clear: 30 * ts, strength: run.holding };
-  fleet.forEach((c, i) => {
-    const place = run?.way.tow.find(t => t.third === i);
-    if (place) return;
-    let p = spotOf(c), angle = c.face;
-    if (buoy && buoy.third === i) {
-      // Drawn by the buoy: it turns toward it and drifts over, gathering way and losing it again.
-      const drawn = smooth(.12, .62, q), from = spotOf(buoy.from);
-      p = { x: lerp(from.x, p.x, drawn), y: lerp(from.y, p.y, drawn) };
-      angle = buoy.from.face + turnBy(buoy.from.face, heading(from, float)) * smooth(.08, .2, q);
-      if (drawn > .99) c.face = angle;
-    }
-    boats += carrier(c, bob(c, p, 1), angle, active * smooth(0, 2000, now - c.born));
-  });
-  for (const place of run ? run.way.tow : []) {
-    const c = fleet[place.third], { at, along, berth } = run.way, d = run.lead - place.behind;
-    const joined = smooth(0, 1, clamp((d - place.from + R) / (2 * R))), shown = 1 - smooth(berth - 12 * S, berth + 20 * S, d);
-    const waiting = bob(c, spotOf(c), 1 - joined), following = at(d);
-    const p = { x: lerp(waiting.x, following.x, joined), y: lerp(waiting.y, following.y, joined) };
-    const angle = c.face + turnBy(c.face, along(d)) * joined, half = LONG[c.kind] / 2 * size(p.y);
-    const dir = { x: Math.cos(angle * Math.PI / 180), y: Math.sin(angle * Math.PI / 180) };
-    const nose = { x: p.x + dir.x * half, y: p.y + dir.y * half }, strength = link.strength * smooth(.6, 1, joined) * shown * active;
-    if (strength > .02) {
-      const dx = nose.x - link.x, dy = nose.y - link.y, clear = Math.min(.5, link.clear / Math.max(1, Math.hypot(dx, dy)));
-      lines += `<path class="tow" d="M${link.x + dx * clear},${link.y + dy * clear} L${nose.x},${nose.y}" stroke="#ffe29a" stroke-width="${1.6 * S}" stroke-linecap="round" stroke-dasharray="1 ${6 * S}" stroke-dashoffset="${-now / 40}" opacity="${strength}"/>`;
-    }
-    boats += carrier(c, p, angle, active * shown);
-    link = { x: p.x - dir.x * half, y: p.y - dir.y * half, clear: 0, strength: shown };
-  }
+  const tender = screenOf(ship), ts = size(tender.y);
+  const working = ship.steered || tow.length > 0 || apart(ship, DOCK) > 16 * PT;
+  const float = buoy && screenOf(buoy);
+  watched = active > 0 ? [...(working ? [tender] : []), ...(buoy?.shown > .5 ? [float] : [])] : [];
+  let rings = "", lines = "", boats = "", o = "";
   // A pool of the lighthouse's light on whatever it is watching: the tender while it is out, and the buoy.
   for (const w of watched) o += `<circle cx="${w.x}" cy="${w.y}" r="${40 * S}" fill="url(#glow)" opacity="${.4 * night}"/>`;
-  if (set > 0) o += bellBuoy(now, float, set * active);
+  if (working) rings += pull(now, tender, REACH * ts, 1);
+  if (buoy) rings += pull(now, float, .75 * REACH * size(float.y), buoy.shown * active);
+  // The dashed ring of the tender's reach, within which a hush is warded off.
+  rings += `<ellipse class="ward" cx="${tender.x}" cy="${tender.y}" rx="${REACH * ts}" ry="${REACH * ts * .55}" fill="none" style="stroke:var(--ink)" stroke-dasharray="${4 * ts} ${5 * ts}" opacity="${(.35 + .1 * Math.sin(now * .003)).toFixed(3)}"/>`;
+  let link = { ...tender, r: TENDER_RADIUS * METRE * ts };
+  for (const c of tow) {
+    const p = where(c, now), r = radiusOf(c) * METRE * size(p.y);
+    lines += towLine(now, link, link.r, p, r, size(p.y), active * clamp((now - c.since) / 200));
+    link = { ...p, r };
+  }
+  if (buoy?.c.state === "held") { const p = where(buoy.c, now); lines += towLine(now, float, BUOY_RADIUS * METRE * size(float.y), p, radiusOf(buoy.c) * METRE * size(p.y), size(p.y), active * buoy.shown); }
+  // Farther carriers first.
+  for (const [c, p] of fleet.map(c => [c, where(c, now)]).sort((a, b) => a[1].y - b[1].y)) {
+    const opacity = active * smooth(0, 2000, now - c.born);
+    if (opacity >= .01) boats += `<g class="carrier" opacity="${opacity}" clip-path="url(#inlet)">${at(p.x, p.y, size(p.y), carrierArt(c, c.way, c.goingIn ? c.p.v * METRE : null))}</g>`;
+  }
+  o += `<g clip-path="url(#afloat)">${rings}</g>`;
+  if (buoy) o += bellBuoy(now, float, buoy.shown * active);
   o += lines + boats;
-  for (let k = 0; k < 3; k++) { const f = (now / 1600 + k / 3) % 1; o += `<ellipse cx="${tender.x}" cy="${tender.y}" rx="${(14 + 46 * f) * ts}" ry="${(14 + 46 * f) * ts * .55}" fill="none" stroke="#ffe29a" stroke-width="1.2" opacity="${(1 - f) * .6 * active}"/>`; }
-  o += `<circle cx="${tender.x}" cy="${tender.y}" r="${40 * ts}" fill="url(#glow)" opacity="${night}"/><g id="tender">${at(tender.x, tender.y, ts, ART.tender, tender.turn, ART.tenderAt)}</g>`;
+  o += `<circle cx="${tender.x}" cy="${tender.y}" r="${60 * ts}" fill="url(#glow)" opacity="${.22 + .23 * night}"/><g id="tender">${at(tender.x, tender.y, ts, TENDER)}</g>`;
   $("#traffic").innerHTML = o;
 }
 
@@ -400,7 +826,10 @@ function light(state) {
     if (name === "seaFar") c = mix(mix(c, "#a8708a", dusk * .35), "#d9b6c8", dawn * .35);
     st.setProperty("--" + name, c);
   }
-  $$("#scene .night").forEach(e => e.style.opacity = night);
+  $$("#scene .night, #scene .bynight").forEach(e => e.style.opacity = night);
+  $$("#scene .byday").forEach(e => e.style.opacity = 1 - night);
+  // A flower gives no light: by night it is as bright as the lamps near it make it.
+  $$("#scene .petal, #scene .heart").forEach(e => e.style.fill = mix(e.classList.contains("heart") ? "#e8c25a" : "#e8e0f0", mix("#29463f", "#bc98b6", +e.dataset.lit), night));
   $$("#scene .dim").forEach(e => e.style.opacity = .35 * night);
   $("#stars").style.opacity = smooth(.55, 1, night);
   // We look south: the sun and the moon come up on the left (east) and go down on the right (west), behind the
@@ -410,7 +839,7 @@ function light(state) {
   $("#moon").style.opacity = .7 + .3 * night;
   moonlight(hour, night);
   $("#cue").style.opacity = state.moment ? 1 : 0;
-  surfaceLip.style.fill = mix(PAIRS.inland[0], PAIRS.inland[1], night);
+  surfaceLip.style.fill = mix(PAIRS.land[0], PAIRS.land[1], night);
 }
 
 function setup({ after, parts, surface, ground }) {
