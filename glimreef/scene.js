@@ -109,7 +109,9 @@ function shoreArt() {
   o += stroked(broken(edge(31, 7, 46, 3), [3, 19], [4, 30]), "depthLine", .7, .75);
   o += stroked(broken(edge(8, 4, 17, 9), [3, 13], [14, 60]), "foam", .9, .8);
   // The turf, even here: its rolls and all that grows on it are drawn over it (see `landArt`).
-  o += filled(under(edge(-3, 2, 19, 15)), "land");
+  // It reaches up under the beach wherever the beach ends short of it, so that no sea shows between them, but never
+  // past the water's edge.
+  o += filled(under(along(x => Math.max(-3 + 2 * noise(x / 19, 15), Math.min(water(x) - .6, water(x) - beachWidth(x) + 2.6 * noise(x / 7, 89) + 1.5)))), "land");
   // Three broken lines once lay across the turf. Their numbers are still taken, so that the stones below lie where they did.
   for (let k = 0; k < 3; k++) broken(edge(0, 0, 1, 21 + k * 2), [30, 130], [12, 70]);
   const ground = o;

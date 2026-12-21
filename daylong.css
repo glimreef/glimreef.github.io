@@ -40,6 +40,8 @@ h2, p { text-wrap: balance; }
 .badge img { height: 40px; width: auto; }
 .bar .badge { visibility: hidden; }
 .bar.solid .badge, .plain .bar .badge { visibility: visible; }
+/* A narrow bar has room for one badge, and a phone cannot use the Mac's. */
+@media (max-width: 760px) { .bar .badge.mac { display: none; } }
 
 /* The drawing that stays, and the cards that pass over it */
 .stage { position: relative; }
@@ -52,7 +54,8 @@ h2, p { text-wrap: balance; }
 .card h2 { font-size: clamp(21px, 2.6vw, 30px); line-height: 1.3; margin-bottom: 8px; }
 .hero h1 { color: var(--ink); letter-spacing: .07em; line-height: 1.05; font-size: clamp(52px, 9.4vw, 120px); }
 .hero .line { color: var(--ink); font-size: clamp(17px, 2vw, 26px); line-height: 1.45; margin: 8px 0 6px; max-width: min(34em, 64vw); }
-.hero .badge { pointer-events: auto; width: max-content; margin: 14px 0; }
+.hero .badges { display: flex; flex-wrap: wrap; gap: 14px; width: max-content; max-width: 100%; margin: 14px 0; }
+.hero .badge { pointer-events: auto; }
 .hero .badge img { height: 52px; }
 .soon, .more { width: max-content; font-size: 13px; color: var(--ink); opacity: .75; }
 .more { margin-top: 16px; }
